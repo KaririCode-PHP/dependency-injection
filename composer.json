@@ -38,13 +38,6 @@
       "KaririCode\\Console\\Tests\\": "tests"
     }
   },
-  "require-dev": {
-    "friendsofphp/php-cs-fixer": "3.70.2",
-    "phpstan/phpstan": "2.1.7",
-    "phpunit/phpunit": "12.0.6",
-    "squizlabs/php_codesniffer": "3.11.3",
-    "enlightn/security-checker": "2.0.0"
-  },
   "support": {
     "issues": "https://github.com/KaririCode-Framework/kariricode-di/issues",
     "source": "https://github.com/KaririCode-Framework/kariricode-di"
