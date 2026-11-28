@@ -1,58 +1,62 @@
+# Quality gates of Spec V4.3.3 §29.1 and the supply chain of §32.
+# Actions are pinned by full commit SHA (verified with git ls-remote on
+# 2026-10-01); the comment after each pin names the release.
 name: CI
-
-# Quality gate through KaririCode Devkit (kcode). The toolchain is not in
-# require-dev: kcode installs it into .kcode/ and runs cs-fixer, PHPStan,
-# Psalm and PHPUnit.
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  quality:
-    name: Quality (kcode)
-    runs-on: ubuntu-latest
-
+  gates:
+    name: Gates (PHP 8.4)
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
-          extensions: mbstring, xml
           coverage: pcov
-          tools: composer:v2
+          tools: none
 
-      - name: Validate composer.json and composer.lock
-        run: composer validate
+      - name: Install the locked toolchain
+        run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: Install runtime dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - name: Style, PHPStan max, Psalm 1, complexity, tests, conformance, security
+        run: composer quality
 
-      - name: Install kcode
-        run: |
-          wget -q https://github.com/KaririCode-PHP/devkit/releases/latest/download/kcode.phar
-          chmod +x kcode.phar
-          sudo mv kcode.phar /usr/local/bin/kcode
+      - name: Mutation testing (MSI >= 80)
+        run: composer infection
 
-      - name: Generate .kcode/ and install the toolchain
-        run: kcode init
+      - name: SBOM (CycloneDX 1.5)
+        run: composer sbom
+        env:
+          COMPOSER_ROOT_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev-main' }}
 
-      - name: cs-fixer, PHPStan, Psalm, PHPUnit
-        run: kcode quality
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom
+          path: sbom.cdx.json
 
-      - name: Security audit
-        if: always()
-        # Composer exits 1 when there is nothing to audit.
-        run: |
-          if jq -e '(.packages + ."packages-dev") | length > 0' composer.lock > /dev/null; then
-            composer audit --format=plain
-          else
-            echo "composer.lock has no packages, so there is nothing to audit."
-          fi
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0

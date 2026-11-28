@@ -1,29 +1,177 @@
-# kariri-di
+# KaririCode DependencyInjection
 
-A powerful and flexible dependency injection container for PHP, part of the KaririCode Framework. It provides advanced features including AOT compilation, adaptive resolution, performance optimization, and resilience patterns.
+PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableContainer`: auto-wiring, contextual bindings, decorators, named scopes, deferred providers, native lazy ghosts, PSR-14 events and ahead-of-time compiled definitions.
 
-## Development
+Part of the [KaririCode Framework](https://kariricode.org) · ARFA 1.3 Level 1 · KaririCode Spec V4.3.3.
 
-This package keeps no QA tools in `require-dev`. [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`) installs PHPUnit, PHPStan, Psalm, PHP-CS-Fixer and Rector into `.kcode/` (git-ignored) the first time a command needs them.
+## Overview
 
-Install `kcode` once (PHP 8.4+):
+Component providers type against `KaririCode\Contract\DI\BindableContainer` and `ServiceProvider`; this package is the container behind those contracts. Services are resolved from bindings or by auto-wiring constructors, and the same graph can be compiled into plain PHP (`new \Class(...)`) for production. Runtime and compiled modes are tested against each other.
 
-```bash
-wget https://github.com/KaririCode-PHP/devkit/releases/latest/download/kcode.phar
-chmod +x kcode.phar
-sudo mv kcode.phar /usr/local/bin/kcode
-```
-
-From the repository root:
+## Installation
 
 ```bash
-composer install          # runtime dependencies only
-kcode init                # generate .kcode/ and install the toolchain (first run)
-kcode test                # PHPUnit (--coverage, --suite=Unit, any PHPUnit option)
-kcode analyse             # PHPStan, then Psalm
-kcode cs:fix              # apply the code style (--check reports only)
-kcode quality             # the CI gate: cs-fixer, PHPStan, Psalm, PHPUnit
-kcode quality --docker    # the same gate inside the kcode PHP container
+composer require kariricode/dependency-injection
 ```
 
-Project overrides go in `devkit.php` (`kcode init --config` writes a template); run `kcode init` after editing it. `kcode clean --all` removes `.kcode/`.
+Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
+
+> **Status:** kariricode/contract 2.11.0 is not on Packagist yet. Until it is, install through a path repository that points at a checkout of the contract.
+
+## Quick Start
+
+```php
+use KaririCode\DependencyInjection\Core\Container;
+
+$container = new Container();
+$container->bind(LoggerInterface::class, FileLogger::class, singleton: true);
+$container->bind(CacheInterface::class, static fn(Container $c): RedisCache => new RedisCache($c->get('redis.dsn')));
+$container->instance('redis.dsn', getenv('REDIS_DSN'));
+
+$mailer = $container->get(SmtpMailer::class); // auto-wired
+```
+
+## Service Providers
+
+```php
+use KaririCode\Contract\DI\BindableContainer;
+use KaririCode\Contract\DI\ServiceProvider;
+
+final class RateLimiterServiceProvider implements ServiceProvider
+{
+    public function register(BindableContainer $container): void
+    {
+        $container->bind(RateLimiterRegistry::class, RateLimiterRegistry::class, singleton: true);
+        $container->instance('rate_limits.api', 600);
+    }
+
+    public function boot(): void {}
+}
+
+$container->addProvider(new RateLimiterServiceProvider());
+$container->boot();
+```
+
+Implement `KaririCode\DependencyInjection\Provider\DeferredProvider` (adds `provides(): array`) to register a provider only when one of its ids is first requested.
+
+## Registration
+
+```php
+$container->bind(Handler::class);                                    // new instance per get()
+$container->bind(Connection::class, PgConnection::class, singleton: true);
+$container->singleton(Clock::class, SystemClock::class);              // same as singleton: true
+$container->scoped(RequestContext::class, scope: 'request');          // one per active scope
+$container->lazy(ReportGenerator::class);                             // lazy ghost, singleton
+$container->instance('feature.flags', ['beta' => false]);             // any value, null included
+
+$container->when(ApiController::class)->needs(CacheInterface::class)->give(RedisCache::class);
+$container->decorate(LoggerInterface::class, TimestampLogger::class, priority: 20);
+$container->tag('auth.mw', 'middleware');
+$container->replace(LoggerInterface::class, NullLogger::class);       // explicit override
+```
+
+`bind()` treats a closure, an array callable, an invokable object or a `'Class::method'` string as a factory that receives the container; a class name is auto-wired; any other string is an alias of another id. A plain function name is an alias, not a factory: wrap it as `my_factory(...)`. Binding an id twice throws `BindingException` 3100 — use `replace()`.
+
+```php
+$container->beginScope('request');
+$context = $container->get(RequestContext::class);   // same instance until endScope()
+$container->endScope('request');
+
+$container->call(fn(LoggerInterface $logger, string $message) => $logger->log($message), ['message' => 'hi']);
+$report = $container->make(ReportGenerator::class, ['format' => 'pdf']);   // always new, not cached
+```
+
+## Observability
+
+```php
+$container = new Container($psr14Dispatcher);
+```
+
+`ServiceResolved(id, nanoseconds)` is dispatched after each build and `ResolutionFailed(id, code, exception class)` once per failing `get()`, without messages. Cached singletons are not reported, and without a dispatcher nothing is measured.
+
+## Compiled Definitions
+
+```php
+use KaririCode\DependencyInjection\Compiler\ContainerCompiler;
+
+// build or deploy step
+new ContainerCompiler()->compile($container->freeze(), __DIR__ . '/var/cache/CompiledServices.php');
+
+// production bootstrap
+require __DIR__ . '/var/cache/CompiledServices.php';
+$container = Container::fromCompiled(new \KaririCode\DependencyInjection\Compiled\CompiledServices(), $psr14Dispatcher);
+
+// factories, pre-built objects, closure contextual bindings and instance() values are runtime-only
+$container->instance('redis.dsn', getenv('REDIS_DSN'));
+$container->bind(CacheInterface::class, static fn(Container $c): RedisCache => new RedisCache($c->get('redis.dsn')));
+assert([] === $container->missingRuntimeBindings());
+```
+
+## Attributes
+
+```php
+#[Singleton(id: LoggerInterface::class)]
+final class FileLogger implements LoggerInterface {}
+
+#[Decorator(LoggerInterface::class, priority: 10)]
+final class CachingLogger implements LoggerInterface
+{
+    public function __construct(private LoggerInterface $inner) {}
+}
+
+new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class, CachingLogger::class]);
+```
+
+## Error Handling
+
+Every exception implements `Psr\Container\ContainerExceptionInterface` and one family of kariricode/contract.
+
+| Exception | Codes | Family | When |
+|---|---|---|---|
+| `NotFoundException` | 3110, 3114 | `NotFound` | the requested id is unknown or not instantiable |
+| `ContainerException` | 3111–3113, 3115 | `ContainerFailure` | a bound entry cannot be built (3115: a dependency is missing) |
+| `CircularDependencyException` | 3150 | `ContainerFailure` | a cycle; the message shows the chain |
+| `ScopeException` | 3120–3121 | `ContainerFailure` | scope not active or already active |
+| `BindingException` | 3100–3107 | `Configuration` | invalid, duplicate or missing registration; write after `freeze()` |
+| `CompilationException` | 3130–3133 | `Configuration` | the graph cannot be compiled or written |
+| `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
+
+## Quality
+
+| Gate | Result (local, PHP 8.4.26) |
+|---|---|
+| PHPStan level max · Psalm level 1 · PER-CS | 0 errors · 0 errors · 0 files to fix |
+| Complexity (§13) | 0 failures |
+| Tests | 161 tests, 3,971 assertions (Unit, Integration) |
+| Conformance (§29.2) | 254 checks, 1,126 assertions |
+| Mutation testing | MSI 88.6 % (940 mutants: 833 detected, 107 escaped; mutation coverage 100 %) |
+
+Status: PENDING until the first CI run — see [QD-V433](docs/quality/QD-V433-COMPLIANCE.md).
+
+```bash
+composer quality     # cs-check, phpstan, psalm, complexity, test, test-conformance, security
+composer infection   # MSI >= 80
+composer bench
+```
+
+## Performance
+
+`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
+
+## Documentation
+
+| Document | Topic |
+|---|---|
+| [SPEC-001](docs/spec/SPEC-001-dependency-injection.md) | Architecture, contracts, error model, conformance |
+| [ADR-001](docs/adr/ADR-001-native-lazy-objects.md) | Native lazy ghosts |
+| [ADR-002](docs/adr/ADR-002-compiled-container.md) | Compiled definitions by composition |
+| [ADR-003](docs/adr/ADR-003-immutable-binding-graph.md) | Immutable binding graph |
+| [ADR-004](docs/adr/ADR-004-psr11-errors-and-cycle-guard.md) | PSR-11 errors and the cycle guard |
+| [ADR-005](docs/adr/ADR-005-contract-2.11-alignment.md) | kariricode/contract 2.11 alignment |
+| [ADR-006](docs/adr/ADR-006-observability-events.md) | P5 through PSR-14 events |
+| [ADR-007](docs/adr/ADR-007-quality-gates-and-supply-chain.md) | Gates and supply chain |
+| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | |
+
+## License
+
+MIT © Walmir Silva — see [LICENSE](LICENSE).

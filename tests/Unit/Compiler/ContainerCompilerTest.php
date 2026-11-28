@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\DependencyInjection\Tests\Unit\Compiler;
+
+use KaririCode\DependencyInjection\Binding\Binding;
+use KaririCode\DependencyInjection\Compiler\ContainerCompiler;
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Exception\CompilationException;
+use KaririCode\DependencyInjection\Tests\Fixtures\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixtures\ConfiguredService;
+use KaririCode\DependencyInjection\Tests\Fixtures\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixtures\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixtures\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixtures\Mode;
+use KaririCode\DependencyInjection\Tests\Fixtures\RedisCache;
+use KaririCode\DependencyInjection\Tests\Fixtures\ServiceWithObjectDefault;
+use KaririCode\DependencyInjection\Tests\Fixtures\SimpleService;
+use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
+use PHPUnit\Framework\TestCase;
+
+final class ContainerCompilerTest extends TestCase
+{
+    private ContainerCompiler $compiler;
+
+    protected function setUp(): void
+    {
+        $this->compiler = new ContainerCompiler();
+    }
+
+    public function testOutputIsDeterministicAndParseable(): void
+    {
+        $code = $this->compiler->generate($this->configured()->freeze(), 'Services', 'App\\Compiled');
+
+        self::assertSame($code, $this->compiler->generate($this->configured()->freeze(), 'Services', 'App\\Compiled'));
+        self::assertNotSame([], token_get_all($code, TOKEN_PARSE));
+        self::assertStringContainsString('final class Services implements CompiledDefinitions', $code);
+        self::assertStringContainsString('namespace App\\Compiled;', $code);
+    }
+
+    public function testClassBindingsBecomeDirectInstantiation(): void
+    {
+        $code = $this->compiler->generate($this->configured()->freeze());
+
+        self::assertStringContainsString('new \\' . SmtpMailer::class . '($c->get(', $code);
+        self::assertStringContainsString("\$c->singleton('" . LoggerInterface::class . "'", str_replace('\\\\', '\\', $code));
+    }
+
+    public function testRuntimeOnlyDefinitionsAreListed(): void
+    {
+        $container = new Container();
+        $container->singleton('clock', static fn(): SimpleService => new SimpleService());
+        $container->register(new Binding('prebuilt', new SimpleService()));
+        $container->when(RedisCache::class)->needs(LoggerInterface::class)->give(static fn(): CustomLogger => new CustomLogger());
+
+        $code = $this->compiler->generate($container->freeze());
+
+        self::assertMatchesRegularExpression("/RUNTIME_BINDINGS = \\[\\s*'clock',\\s*'prebuilt',/", $code);
+        self::assertStringContainsString("=> ['" . str_replace('\\', '\\\\', LoggerInterface::class) . "']", $code);
+    }
+
+    public function testArgumentsThatCannotBeExpressedFallBackToAutowiring(): void
+    {
+        $container = new Container();
+        $container->bind(ServiceWithObjectDefault::class);
+        $container->bind(RedisCache::class);
+        $container->when(RedisCache::class)->needs(LoggerInterface::class)->give(static fn(): CustomLogger => new CustomLogger());
+
+        $code = str_replace('\\\\', '\\', $this->compiler->generate($container->freeze()));
+
+        self::assertStringContainsString('$c->autowire(\\' . ServiceWithObjectDefault::class . '::class)', $code);
+        self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class)', $code);
+    }
+
+    public function testDefaultsKeepConstantsAndEnumCases(): void
+    {
+        $container = new Container();
+        $container->bind(ConfiguredService::class);
+
+        $code = $this->compiler->generate($container->freeze());
+
+        self::assertStringContainsString('\\' . ConfiguredService::class . '::DEFAULT_NAME', $code);
+        self::assertStringContainsString('\\' . Mode::class . '::Fast', $code);
+        self::assertStringContainsString("['retries' => 3]", $code);
+        self::assertStringContainsString('\\PHP_INT_MAX', $code);
+    }
+
+    public function testRejectsInvalidClassAndNamespaceNames(): void
+    {
+        foreach ([['Bad-Name', 'App'], ['1Class', 'App'], ['Valid', 'Bad\\'], ['Valid', '\\Leading']] as [$class, $namespace]) {
+            try {
+                $this->compiler->generate(new Container()->freeze(), $class, $namespace);
+                self::fail("{$namespace}\\{$class} must be rejected.");
+            } catch (CompilationException $exception) {
+                self::assertSame(3131, $exception->getCode());
+            }
+        }
+    }
+
+    public function testCompileWritesAtomicallyIntoNewDirectories(): void
+    {
+        $directory = sys_get_temp_dir() . '/kariricode-di-' . bin2hex(random_bytes(6));
+        $path = $directory . '/nested/CompiledServices.php';
+
+        try {
+            $this->compiler->compile($this->configured()->freeze(), $path);
+
+            self::assertFileExists($path);
+            self::assertSame([], glob($directory . '/nested/*.tmp') ?: []);
+        } finally {
+            @unlink($path);
+            @rmdir($directory . '/nested');
+            @rmdir($directory);
+        }
+    }
+
+    private function configured(): Container
+    {
+        $container = new Container();
+        $container->singleton(LoggerInterface::class, FileLogger::class);
+        $container->bind(CacheInterface::class, MemoryCache::class);
+        $container->bind(MailerInterface::class, SmtpMailer::class);
+        $container->bind('mailer', MailerInterface::class);
+
+        return $container;
+    }
+
+    public function testReservedWordClassNameIsCaughtByTheSyntaxCheck(): void
+    {
+        $container = new Container();
+        $container->bind(SimpleService::class);
+
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionCode(3133);
+
+        $this->compiler->generate($container->freeze(), 'class');
+    }
+
+    public function testParentPathThatIsAFileIsRejectedWithoutWarnings(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'kdi');
+
+        try {
+            $this->expectException(CompilationException::class);
+            $this->expectExceptionCode(3130);
+
+            $this->compiler->compile(new Container()->freeze(), $file . '/Compiled.php');
+        } finally {
+            unlink($file);
+        }
+    }
+}

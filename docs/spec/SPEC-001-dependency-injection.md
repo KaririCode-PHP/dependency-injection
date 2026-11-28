@@ -1,0 +1,302 @@
+# SPEC-001: KaririCode\DependencyInjection Architecture Specification
+
+## Version
+
+4.0.0 — 2026-10-01
+
+| Field | Value |
+|---|---|
+| Package | `kariricode/dependency-injection` |
+| Specification | KaririCode Spec V4.3.3 (errata E-001…E-047) |
+| ARFA | 1.3, Level 1 (Structural): P1, P4, P5 |
+| ASVS | OWASP ASVS 5.0, Level 2 (declared; requirement map pending) |
+| Contract | `kariricode/contract ^2.11` — `DI\BindableContainer`, `DI\ServiceProvider`, exception families |
+| PSR | PSR-11 (`provide: psr/container-implementation 1.0\|2.0`), PSR-14 events |
+| PHP | ^8.4 (native lazy objects, asymmetric visibility, typed constants), `ext-tokenizer` |
+| Error codes | 3100–3169 (ecosystem registry) |
+
+## Abstract
+
+A PSR-11 container that implements kariricode/contract's `BindableContainer`, so every component provider runs on it. It auto-wires constructors, supports contextual bindings, decorator chains, named scopes, deferred providers and PHP 8.4 lazy ghosts, reports builds and failures through PSR-14, and compiles the service graph to plain PHP for production. Runtime and compiled modes are tested against each other.
+
+---
+
+## 1. Architecture Overview
+
+```
+providers ──bind()/instance()──► Container (final; BindableContainer + PSR-11)
+                                   │  BindingRegistry · ContextualBindingRegistry · DecoratorRegistry
+get($id) ────────────────────────► │  singleton cache → instance() → deferred provider
+                                   │  ── id-level cycle guard ──
+                                   │  compiled definitions → binding → auto-wiring
+                                   │        │                 │            │
+                                   │  ResolutionContext   ScopeRegistry   AutoWiringResolver ─ LazyFactory
+                                   │
+                                   └─► PSR-14: ServiceResolved, ResolutionFailed
+freeze() ─► CompilationSource ─► ContainerCompiler ─► generated CompiledDefinitions ─► Container::fromCompiled()
+```
+
+The compiled class implements `CompiledDefinitions` and reaches container internals only through `ResolutionContext`, so `Container` stays `final` (§6.1).
+
+---
+
+## 2. Resolution Algorithm
+
+```
+get(id):
+  try resolve(id)
+  catch NotFoundException e  → e.serviceId == id ? e : ContainerException 3115 (previous e)
+  catch DI exception         → as is
+  catch Throwable            → ContainerException 3112
+  if the guard is empty (outermost call) → dispatch ResolutionFailed(id, code, class)
+  throw
+
+resolve(id):
+  1. singletons[id]                  → return
+  2. id in instances (instance())   → return, null included
+  3. deferred provider owns id      → register + boot it, resolve(id) again
+  4. id under resolution            → CircularDependencyException 3150 (full chain)
+  5. compiled definitions has(id)   → compiled->resolve(id, context)
+  6. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember()
+  7. instantiable class             → auto-wire, decorate
+  8. otherwise                      → NotFoundException 3110 / 3114
+  steps 5–7 run under the guard (released in finally); afterwards
+  dispatch ServiceResolved(id, nanoseconds)
+```
+
+Argument resolution (constructors, decorators, `call()`, compiled code), first match wins: named override → `#[Inject(id)]` → contextual binding → class type that `has()` → default value → `null` if nullable → `ContainerException` 3111. A variadic receives only an explicit override.
+
+---
+
+## 3. Contracts
+
+### 3.1 `Container` (final)
+
+| Area | Members |
+|---|---|
+| kariricode/contract `BindableContainer` | `get()`, `has()`, `bind($abstract, $concrete = null, $singleton = false)`, `instance($abstract, mixed $value)` |
+| PSR-11 | `get()`, `has()` |
+| Registration extensions | `singleton()`, `scoped()`, `lazy()`, `register(Binding)`, `replace()`, `when()->needs()->give()`, `tag()`, `decorate()` |
+| Resolution | `tagged()`, `make($id, $overrides)`, `call($callable, $overrides)` |
+| Lifecycle | `beginScope()`, `endScope()`, `addProvider()`, `boot()`, `freeze(): CompilationSource` |
+| Compilation | `Container::fromCompiled(CompiledDefinitions, ?EventDispatcherInterface)`, `missingRuntimeBindings()` |
+| Diagnostics (P5) | `$bindings`, `$scopes` (readonly), `$singletons` (`private(set)`) |
+
+`bind()` reads `callable|string|null` as: closure, array callable, invokable object or `'Class::method'` → factory receiving the container; class name → auto-wired; any other string → alias of another id; `null` → `$abstract` itself. A plain function name is an alias, never a factory (ADR-005).
+
+`has($id)` is true exactly when `get($id)` cannot throw `NotFoundException` for `$id` itself.
+
+### 3.2 Providers
+
+`KaririCode\Contract\DI\ServiceProvider`: `register(BindableContainer)` binds only; `boot()` runs once after every eager provider registered. `Provider\DeferredProvider` adds `provides()`: the provider registers and boots on the first request for one of those ids. `AbstractServiceProvider` supplies an empty `boot()`.
+
+### 3.3 Compiled definitions
+
+`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`.
+
+### 3.4 Events (PSR-14)
+
+`ServiceResolved(string $id, int $nanoseconds)` and `ResolutionFailed(string $id, int $code, class-string $exception)`; no message is carried (E-047). Without a dispatcher nothing is measured (ADR-006).
+
+---
+
+## 4. Binding Model
+
+`Binding` is a Value Object (`final readonly`). Invariants checked at construction: non-empty id and concrete; a class concrete is instantiable; a string concrete equal to its own id is rejected unless it is a class; `Scoped` needs a scope name and other scopes refuse one, even an empty one; `lazy` needs a class name. `ConcreteKind` (ClassName, Alias, Factory, Instance) is computed once. A property-based test checks these invariants over 1,000 generated inputs (§19.3).
+
+`BindingRegistry::set()` refuses an existing id (3100); `replace()` is the explicit override and keeps scope, scope name and tags while dropping cached instances. `freeze()` seals bindings, contextual bindings and decorators; `instance()` stays writable. Lookups use `find()`, which returns null (E-036).
+
+| Scope | Shared | Cache |
+|---|---|---|
+| `Transient` | no | — |
+| `Singleton` | per container | `Container::$singletons` |
+| `Scoped` | per active named scope | `ScopeRegistry` |
+
+---
+
+## 5. Compiled Definitions
+
+| Binding | Generated code |
+|---|---|
+| Class, arguments known at build time | `new \Class($c->get('Dep'), \Class::CONST, \Enum::Case, ['k' => 1])` |
+| Class with a closure contextual binding, an object default or an unresolvable required parameter | `$c->autowire(\Class::class)` |
+| Class, lazy | `$c->lazy(\Class::class)` |
+| Alias | `$c->get('target')` |
+| Singleton / Scoped | wrapped in `$c->singleton(…)` / `$c->scoped(…)` |
+| Factory closure, pre-built object | not compiled → `RUNTIME_BINDINGS` |
+| Closure contextual binding | not compiled → `RUNTIME_CONTEXTUAL` |
+| Decorators, class-name contextual bindings | replayed in `configure()` |
+| Tags | `TAG_MAP` |
+
+`instance()` values are never written to the generated file (they often carry secrets). Output is deterministic (sorted ids, no timestamp), follows PER-CS, passes `token_get_all(TOKEN_PARSE)` and is written atomically (temporary file and `rename`), then invalidated in OPcache. Ids are exported with `var_export()`.
+
+---
+
+## 6. Error Model
+
+`DependencyInjectionException` (abstract) implements `KaririCode\Contract\Exception\ExceptionInterface` and `Psr\Container\ContainerExceptionInterface`; its constructor is `final protected`, so instances come only from named factories. Messages never copy a foreign exception's message (E-047); the cause stays in `getPrevious()`.
+
+| Code | Factory | Family |
+|---|---|---|
+| 3100 | `BindingException::duplicateBinding` | Configuration |
+| 3101 | `BindingException::invalidConcrete` | Configuration |
+| 3102 | `BindingException::frozenContainer` | Configuration |
+| 3103 | `BindingException::interfaceWithoutConcrete` | Configuration |
+| 3104 | `BindingException::incompleteContextualBinding` | Configuration |
+| 3105 | `BindingException::invalidScope` | Configuration |
+| 3106 | `BindingException::invalidDecorator` | Configuration |
+| 3107 | `BindingException::notBound` | Configuration |
+| 3110 | `NotFoundException::serviceNotFound` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
+| 3111 | `ContainerException::parameterNotResolvable` | ContainerFailure |
+| 3112 | `ContainerException::resolutionFailed` | ContainerFailure |
+| 3113 | `ContainerException::factoryError` | ContainerFailure |
+| 3114 | `NotFoundException::notInstantiable` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
+| 3115 | `ContainerException::dependencyNotFound` | ContainerFailure |
+| 3120 | `ScopeException::notActive` | ContainerFailure |
+| 3121 | `ScopeException::alreadyActive` | ContainerFailure |
+| 3130 | `CompilationException::writeFailed` | Configuration |
+| 3131 | `CompilationException::invalidClassName` | Configuration |
+| 3132 | `CompilationException::unresolvableService` | Configuration |
+| 3133 | `CompilationException::invalidGeneratedCode` | Configuration |
+| 3150 | `CircularDependencyException::detected` | ContainerFailure |
+| 3160 | `AttributeException::conflictingLifecycle` | Configuration |
+| 3161 | `AttributeException::classNotFound` | Configuration |
+| 3162 | `AttributeException::missingLifecycle` | Configuration |
+
+3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks uniqueness, range and family.
+
+---
+
+## 7. Type Taxonomy (Spec V4.3.3 §5)
+
+| Type | Category | Declaration |
+|---|---|---|
+| `Binding`, `CompilationSource`, `ResolutionContext`, `ParameterPlan`, events, attributes | Value Object | `final readonly class` |
+| `Container`, registries, `ScopeRegistry`, `AutoWiringResolver`, `LazyFactory`, `ContainerCompiler`, `ContextualBindingBuilder` | Entity / service | `final class` |
+| `ClassDiscoveryBridge` | Stateless service | `final readonly class` |
+| `Scope`, `ConcreteKind` | Enum | pure (E-003) |
+| `CompiledDefinitions`, `DeferredProvider` | Contract | `interface` |
+| `AbstractServiceProvider`, `DependencyInjectionException` | Base | `abstract class` |
+
+---
+
+## 8. ARFA 1.3
+
+| Principle | Status | Implementation |
+|---|---|---|
+| P1 Immutable State Transformation | ✅ | `Binding` transformations return new instances; `freeze()` seals the compiled graph |
+| P2 Reactive Flow Composition | N/A (Level 2) | resolution is synchronous |
+| P3 Adaptive Context Awareness | N/A (Level 2) | configuration is static after `freeze()` |
+| P4 Protocol Agnosticism | ✅ | providers type against the contract; PSR-11 for consumers; no transport types |
+| P5 Continuous Observability | ✅ through events | `ServiceResolved`/`ResolutionFailed` feed traces, metrics and logs in kariricode/observability; profiling comes from the runtime profiler (ADR-006) |
+
+```json
+"extra": {
+    "kariricode": {
+        "arfa": { "version": "1.3", "level": 1 },
+        "asvs": { "version": "5.0", "level": 2 },
+        "spec": "4.3.3"
+    }
+}
+```
+
+---
+
+## 9. Spec V4.3.3 Conformance
+
+| Rule | Evidence |
+|---|---|
+| `declare(strict_types=1)`, one symbol per file, PSR-4 paths | conformance suite |
+| Concrete classes `final`; no static properties; inheritance depth ≤ 2 | conformance suite |
+| No `*Interface`/`*Manager`/`*Helper`/`*Util`; no serialization or magic methods; no zero-argument `getX()`/`setX()` | conformance suite |
+| Pure enums (E-003); no property hooks (E-040) | conformance suite |
+| Type docblocks state role, Preconditions, Thread-safety, Side effects, Example, references, `@since` (§17, C1–C5) | conformance suite |
+| Section markers of 72 characters | conformance suite |
+| Throw sites use named factories (§8.4); one family per exception | conformance suite, `ExceptionHierarchyTest` |
+| `find()` returns null, `get()` throws (E-036) | registries, `Container` |
+| No PII or foreign messages in exception messages (E-047) | `ExceptionHierarchyTest` |
+| PER Coding Style (E-045, E-046), generated code included | `composer cs-check`, ADR-007 |
+| Complexity budgets (§13) | `composer complexity` |
+| Property-based and mutation testing (§19.3, §19.4) | `BindingPropertyTest`, `composer infection` |
+| G4 declaration (E-044) | `composer.json`, conformance suite |
+
+The conformance suite fails on each rule it checks: six planted violations were all reported.
+
+---
+
+## 10. Quality Gates (measured 2026-10-01, PHP 8.4.26)
+
+| Gate | Result |
+|---|---|
+| `composer phpstan` (level max; src, tests, tools, benchmarks) | 0 errors; one documented ignore (class generated by the benchmark) |
+| `composer psalm` (level 1, src) | 0 errors; `MixedAssignment` suppressed with reason, 3 targeted suppressions |
+| `composer cs-check` | 0 files to fix |
+| `composer complexity` | 189 methods, 0 failures, empty baseline; soft: `Container` 23 and `BindingRegistry` 11 public methods |
+| `composer test` | 161 tests, 3,971 assertions (Unit, Integration) |
+| `composer test-conformance` | 254 checks, 1,126 assertions |
+| Line coverage (pcov) | 98.6 % of lines (704/714), 96.7 % of methods |
+| `composer infection` | MSI 88.6 % (940 mutants: 833 detected, 107 escaped; mutation coverage 100 %) |
+| `composer security` | valid manifest; no advisories (harness lock); 0 secrets (scanner self-test passes) |
+| `composer sbom` | CycloneDX 1.5, valid UUIDv4 serial; 3 runtime components (harness lock) |
+
+Status: PENDING until the first CI run, the committed lock file and a signed tag (QD-V433).
+
+---
+
+## 11. Performance
+
+`composer bench`: median of 7 runs × 300,000 `get()` calls, single-core Intel Xeon 2.8 GHz VM, PHP 8.4.26, OPcache on, only `opcache` and `tokenizer` loaded (coverage extensions distort timings). Ranges cover two JIT-off runs.
+
+| Scenario | JIT off: runtime → compiled | JIT tracing: runtime → compiled |
+|---|---|---|
+| Singleton (cached) | 50–55 → 50–53 ns | 19 → 19 ns |
+| Transient, 2 dependencies | 2.37–2.39 → 1.04–1.21 µs (2.0–2.3×) | 1.32 → 0.85 µs (1.55×) |
+| Transient, no dependencies | 0.76–0.82 → 0.42–0.44 µs (1.8–1.9×) | 0.48 → 0.32 µs (1.5×) |
+| Lazy ghost (uninitialised) | 0.86–0.91 → 0.91–0.93 µs (≈1.0×) | 0.61 → 0.71 µs (0.87×) |
+
+Compilation pays off for transient graphs; cached singletons cost the same in both modes; lazy ghost creation gains nothing. Events cost nothing without a dispatcher (ADR-006). No cross-container comparison was run.
+
+---
+
+## 12. Known Limitations and Blockers
+
+- **kariricode/contract 2.11.0 is not on Packagist yet**; until it is, `composer require` fails and the lock file cannot be committed (§32).
+- **Coroutines**: resolution writes caches; warm singletons before sharing a container, and give each unit of work its own scope.
+- **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
+- **Decorators** apply to instances created after registration.
+- **Compiled mode**: factories, pre-built objects, closure contextual bindings and `instance()` values are runtime-only (`missingRuntimeBindings()`).
+- **Cross-component**: kariricode/cli's `ContainerInspector` looks for `getBindings()`/`isSingleton()`; it should read `$container->bindings->all()`.
+
+---
+
+## 13. File Inventory
+
+| Directory | Files | Content |
+|---|---:|---|
+| Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
+| Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
+| Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
+| Core/ | 1 | `Container` |
+| Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
+| Exception/ | 8 | base and seven families |
+| Integration/ | 1 | `ClassDiscoveryBridge` |
+| Lazy/ | 1 | `LazyFactory` |
+| Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
+| Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
+| Scope/ | 1 | `ScopeRegistry` |
+| **src** | **36** | 3 519 lines |
+| tests | 65 | 21 test classes (Unit, Integration, Conformance), fixtures, support |
+
+---
+
+## 14. References
+
+- KaririCode Specification V4.3.3 and ARFA 1.3 (errata E-001…E-047).
+- kariricode/contract 2.11.0 — ADR-005, SPEC-001 §8.5.
+- PHP-FIG PSR-11 and Meta Document — https://www.php-fig.org/psr/psr-11/
+- PHP-FIG PSR-14 — https://www.php-fig.org/psr/psr-14/
+- PHP RFC "Lazy Objects" — https://wiki.php.net/rfc/lazy-objects
+- Symfony, "Lazy Services" — https://symfony.com/doc/current/service_container/lazy_services.html
+- PHP-DI, "Performances" — https://php-di.org/doc/performances.html
+- Campbell, G. A. (2017). *Cognitive Complexity*. SonarSource.
+- Fowler, M. (2004). *Inversion of Control Containers and the Dependency Injection pattern*.

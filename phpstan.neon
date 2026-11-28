@@ -1,0 +1,15 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - tools
+        - benchmarks
+    tmpDir: build/phpstan
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
+    ignoreErrors:
+        # The benchmark compiles this class at run time before instantiating it.
+        -
+            message: '#^Instantiated class KaririCode\\DependencyInjection\\Bench\\BenchServices not found\.$#'
+            path: benchmarks/resolution.php

@@ -1,0 +1,21 @@
+# Documentation — kariricode/dependency-injection
+
+```
+Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR-004)
+    │                                          │
+    ├── Lazy ghosts (ADR-001)                  ├── Contract 2.11 alignment (ADR-005)
+    ├── Compiled definitions (ADR-002)         └── Events for P5 (ADR-006)
+    └── Delivery: gates and supply chain (ADR-007)
+```
+
+| Document | Topic |
+|---|---|
+| [SPEC-001](spec/SPEC-001-dependency-injection.md) | Architecture, contracts, error model, conformance, gates, performance |
+| [ADR-001](adr/ADR-001-native-lazy-objects.md) | PHP 8.4 native lazy ghosts |
+| [ADR-002](adr/ADR-002-compiled-container.md) | Ahead-of-time compiled definitions by composition |
+| [ADR-003](adr/ADR-003-immutable-binding-graph.md) | Immutable binding graph and explicit override |
+| [ADR-004](adr/ADR-004-psr11-errors-and-cycle-guard.md) | PSR-11 error semantics and the cycle guard |
+| [ADR-005](adr/ADR-005-contract-2.11-alignment.md) | kariricode/contract 2.11: BindableContainer, providers, exception families |
+| [ADR-006](adr/ADR-006-observability-events.md) | P5 through PSR-14 events |
+| [ADR-007](adr/ADR-007-quality-gates-and-supply-chain.md) | Spec V4.3.3 gates and supply chain |
+| [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration (PENDING) |

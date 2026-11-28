@@ -1,0 +1,85 @@
+# Changelog
+
+All notable changes to `kariricode/dependency-injection`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [4.0.0] — unreleased
+
+Second validation pass: kariricode/contract 2.11 and Spec V4.3.3. The package was never installable, so these changes are recorded under the same unreleased version.
+
+### Changed (breaking against the earlier 4.0.0 drafts)
+
+- `Container` implements `KaririCode\Contract\DI\BindableContainer` and PSR-11: `bind(string $abstract, callable|string|null $concrete = null, bool $singleton = false)` and `instance(string $abstract, mixed $value)` (ADR-005).
+- Requires `kariricode/contract ^2.11` (was the non-existent `^4.0`) and `psr/event-dispatcher ^1.0`.
+- `instance()` accepts any value and replaces `parameter()`; `bind()` no longer takes pre-built objects (use `instance()` or `register()`).
+- Providers implement `KaririCode\Contract\DI\ServiceProvider` (`register(BindableContainer)`, `boot()`); the package's `ServiceProvider` is removed and deferred loading is `Provider\DeferredProvider`.
+- Exceptions implement the contract families: `NotFound`, `ContainerFailure` or `Configuration`; the root implements `Exception\ExceptionInterface`. The declared range is 3100–3169 (ecosystem registry); `BindingException::notBound` is 3107.
+- Diagnostics are properties: `$bindings`, `$scopes`, `$singletons` (no zero-argument getters); `ScopeManager` is `ScopeRegistry`; registries expose `find()` (E-036).
+- `composer.json` declares `extra.kariricode.{arfa, asvs, spec}`.
+
+### Added
+
+- PSR-14 events `ServiceResolved` and `ResolutionFailed` (ADR-006).
+- Spec V4.3.3 tooling: root `phpunit.xml.dist`, `phpstan.neon` (max), `psalm.xml` (level 1), PER-CS, `tools/complexity.php`, Infection, `tools/sbom.php`, `tools/secret-scan.php`, SHA-pinned CI (ADR-007).
+- Conformance suite (§29.2), property-based test of `Binding`, contract-usage tests; type docblocks with Preconditions, Thread-safety, Side effects, Example and `@since`.
+
+### Fixed
+
+- Exception messages no longer copy a foreign exception's message (E-047).
+- Generated code follows PER-CS (`fn(`).
+- The SBOM tool from an earlier attempt produced a malformed UUID and used commit SHAs as artifact hashes.
+
+### Removed
+
+- `kariricode/devkit` as the toolchain: the Specification prevails on component tooling.
+
+## [4.0.0-draft.2] — 2026-09-30 (first execution-validated draft)
+
+First release validated by execution (PHP 8.4.26, KaririCode Devkit 1.1.4). Earlier V4.0 drafts were only checked structurally; running them exposed the defects listed under *Fixed*.
+
+### Changed (breaking against the V4.0 drafts)
+
+- Package name `kariricode/dependency-injection` (as referenced by the KaririCode Framework).
+- `Container` is `final`. Compiled code no longer extends it: generated classes implement `CompiledDefinitions` and are loaded with `Container::fromCompiled()`.
+- `freeze()` returns `CompilationSource`; `ContainerCompiler::compile(CompilationSource $source, string $path, string $class = 'CompiledServices', string $namespace = ...)`.
+- `bind()`/`singleton()`/`scoped()`/`register()` refuse to overwrite an id (3100); `replace()` is the explicit override.
+- `freeze()` also seals contextual bindings and decorators.
+- `NotFoundExceptionInterface` is thrown only for the requested id; a missing dependency is `ContainerException` 3115. `parameterNotResolvable` moved to `ContainerException` (3111). All exceptions implement `ContainerExceptionInterface`; `DependencyInjectionException` is abstract with a `final protected` constructor.
+- `Scope` is a pure enum (`Scope::fromConfig()` removed); new pure enum `ConcreteKind`.
+- `Binding` validates its invariants at construction and exposes `kind`; `isFactory()`/`isInstance()`/`isClassName()`/`isAlias()` removed; `null` concretes rejected.
+- `Resolution\DecoratorResolver` replaced by `Binding\DecoratorRegistry`; decorators are validated at registration and built through auto-wiring.
+- `#[Inject]` targets parameters only; `#[Lazy]` has no `proxy` flag (the container uses ghosts only).
+- `AbstractServiceProvider` is abstract.
+
+### Added
+
+- Real ahead-of-time compilation: `new \Class(...)` with build-time arguments (`#[Inject]`, contextual, constants, enums, scalar/array defaults), per-service reflection fallback, `RUNTIME_BINDINGS`/`RUNTIME_CONTEXTUAL`, `Container::missingRuntimeBindings()`, deterministic output, `token_get_all(TOKEN_PARSE)` self-check.
+- Id-level cycle guard covering classes, factories, aliases and compiled code.
+- `ParameterPlan` cache; `Container::call()` shares constructor semantics (`#[Inject]`, contextual, variadics).
+- `ScopeManager::remember()` / `forget()`; `LazyFactory::lazyConstruct()`.
+- `AttributeException` (3160–3162); `BindingException::notBound` (3107) for `tag()` on an unbound id; `ClassDiscoveryBridge` accepts class names or duck-typed discovery metadata.
+- `benchmarks/resolution.php`; ADR-004; compiled-vs-runtime equivalence tests.
+
+### Fixed
+
+- `ContainerCompiler` did not parse (`{$this::CONST}` in a heredoc): no container had ever been compiled.
+- Compiled factory/instance bindings recursed forever through `parent::get()`.
+- Compiled mode silently lost scoped, lazy, tagged, decorated and contextual semantics; compiled "direct instantiation" still used reflection.
+- Lazy ghosts of classes without a constructor threw `Error`.
+- 43 of 75 tests errored: fixtures shared one file and were not autoloadable (E-010).
+- Cycles through factories or aliases exhausted the stack.
+- `has()` returned true for interfaces, abstract classes and non-public constructors.
+- Deferred providers were keyed by class name (two instances conflated); providers added after `boot()` were never booted.
+- `new ReflectionMethod('A::b')` (deprecated in PHP 8.4) replaced by first-class callables.
+- `ClassDiscoveryBridge` skipped decorator-only classes, and aliased concrete classes to type ids (returning decorators of another type).
+- Generated identifiers escaped with `addslashes()` (wrong inside single quotes); now `var_export()`.
+- `replace()` left stale scoped instances; self-referencing bindings and inconsistent scope names were accepted.
+
+### Removed
+
+- Unmeasured performance claims from ADRs and README (e.g. "0.2 µs singleton", "−40 % memory", "~15 µs userland proxies"); replaced by measured, reproducible numbers.
+- Unused integrations advertised in `suggest` (`kariricode/configurator`, `kariricode/cache`).
+- `phpunit.xml.dist` and tool-specific `require-dev`: `kariricode/devkit` generates configs in `.kcode/`.
+
+### Known issues
+
+- `kariricode/contract ^4.0` is not published on Packagist (latest: v2.8.6, without `KaririCodeException`); installation from Packagist fails until Contract V4 is released.
