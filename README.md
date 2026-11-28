@@ -144,7 +144,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | Conformance (§29.2) | 264 checks, 1,198 assertions |
 | Mutation testing | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered) |
 
-Status: PENDING until the first CI run — see [QD-V433](docs/quality/QD-V433-COMPLIANCE.md).
+Status: PASS in CI — see [QD-V433](docs/quality/QD-V433-COMPLIANCE.md).
 
 ```bash
 composer install     # the runtime, from composer.lock

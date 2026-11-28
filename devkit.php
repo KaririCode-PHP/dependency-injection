@@ -6,7 +6,7 @@ declare(strict_types=1);
 // with the configs committed at the root (ADR-008). Versions are exact, so
 // every run uses the toolchain the gates were last verified with (§32).
 // PHPUnit 12 is the line this package was reviewed on; Infection 0.29.14 is
-// the release kcode pairs with it, as in kariricode/property-inspector.
+// on the line kcode suggests (^0.29), as in kariricode/property-inspector.
 return [
     'root_configs' => true,
     'tools' => [

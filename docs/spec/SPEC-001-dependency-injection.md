@@ -240,7 +240,7 @@ The conformance suite fails on each rule it checks: six planted violations were 
 | `composer security` | valid manifest; no advisories in the runtime lock or in `.kcode/composer.lock`; 0 secrets |
 | `composer sbom` | CycloneDX 1.5, valid UUIDv4 serial; 4 runtime components |
 
-Status: PENDING until the first CI run (QD-V433).
+Status: PASS (QD-V433; CI run 46090340366).
 
 ---
 

@@ -35,7 +35,7 @@ Packagist.
 | `composer.lock` | waiting for the contract on Packagist | committed with the runtime, resolved from Packagist with a clean Composer home; still `export-ignore` |
 | Test suites | `Unit`, `Integration`, `Conformance` | `unit`, `integration`, `conformance`, run in random order |
 
-Infection 0.29.14 is the release kcode pairs with PHPUnit 12, as in
+Infection 0.29.14 is on the line kcode suggests (`^0.29`), as in
 kariricode/property-inspector.
 
 PHPStan 2.3 reads `@throws NotFound when $id is unknown, ContainerFailure

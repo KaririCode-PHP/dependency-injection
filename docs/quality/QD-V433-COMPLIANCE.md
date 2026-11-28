@@ -1,34 +1,38 @@
 # QD-V433 Compliance — kariricode/dependency-injection 4.0.0
 
-- **Status: PENDING**
+- **Status: PASS**
 - **Date:** 2026-11-27
 - **Specification:** KaririCode Spec V4.3.3 · ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
 The package is compliant only when the gates below pass in the project's CI
-(E-006). §3 records the local evidence; it supports the expectation and is
-not the verdict.
+(E-006). They do: run
+[46090340366](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/46090340366)
+passed the gates on PHP 8.4 and the suites on PHP 8.5 with the lowest
+dependencies, at `9e3324a`, with the numbers §1 lists. §3 records the
+local evidence.
 
 ## 1. Gates required for PASS (§29.1)
 
 | Gate | Command | Local result (2026-11-27) | CI |
 |---|---|---|---|
-| G1 static analysis | `composer phpstan` | level max over src, tests, tools and benchmarks, with the cognitive-complexity rule (≤ 15): 0 errors | pending |
-| G1 types | `composer psalm` | level 1, 0 errors | pending |
-| G1 style | `composer cs-check` | 0 of 107 files to fix | pending |
-| G1 complexity | `composer complexity` | 197 methods within cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; one accepted breach, `Binding::__construct` (6 parameters, ADR-008); soft: `Container` 23 and `BindingRegistry` 11 public methods | pending |
-| G1 tests | `composer test` | 426 tests, 5,257 assertions: unit 151, integration 11, conformance 264 | pending |
-| G1 conformance | `composer test-conformance` | 264 checks, 1,198 assertions | pending |
-| G1 mutation | `composer mutation` | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered); covered-code MSI 87.6 % | pending |
-| G1/G6 security | `composer security` | manifest valid; no advisories in the runtime lock or in `.kcode/composer.lock`; 0 secrets | pending |
+| G1 static analysis | `composer phpstan` | level max over src, tests, tools and benchmarks, with the cognitive-complexity rule (≤ 15): 0 errors | pass |
+| G1 types | `composer psalm` | level 1, 0 errors | pass |
+| G1 style | `composer cs-check` | 0 of 107 files to fix | pass |
+| G1 complexity | `composer complexity` | 197 methods within cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; one accepted breach, `Binding::__construct` (6 parameters, ADR-008); soft: `Container` 23 and `BindingRegistry` 11 public methods | pass |
+| G1 tests | `composer test` | 426 tests, 5,257 assertions: unit 151, integration 11, conformance 264 | pass |
+| G1 conformance | `composer test-conformance` | 264 checks, 1,198 assertions | pass |
+| G1 mutation | `composer mutation` | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered); covered-code MSI 87.6 % | pass |
+| G1/G6 security | `composer security` | manifest valid; no advisories in the runtime lock or in `.kcode/composer.lock`; 0 secrets | pass |
 | G2 documentation | review | type docblocks C1–C5 enforced by the conformance suite; ADR-001…009, SPEC-001 | — |
 | G4 declaration | `extra.kariricode` | arfa 1.3 / level 1, asvs 5.0 / level 2, spec 4.3.3, error-code-range DI 3100–3169 | — |
-| §32 SBOM | `composer sbom` | CycloneDX 1.5 from `composer.lock`: 4 runtime components (kariricode/contract 2.12.1, kariricode/exception 2.0.2, psr/container 2.0.2, psr/event-dispatcher 1.0.0) | pending |
+| §32 SBOM | `composer sbom` | CycloneDX 1.5 from `composer.lock`: 4 runtime components (kariricode/contract 2.12.1, kariricode/exception 2.0.2, psr/container 2.0.2, psr/event-dispatcher 1.0.0) | pass |
 
 ## 2. Blocking prerequisites
 
-1. First CI run of `.github/workflows/ci.yml` on GitHub: the gates on
-   PHP 8.4 and the suites on PHP 8.5 with the lowest dependencies.
+None: the first CI run passed. The first run before it stopped at the
+mutation step, because Infection 0.29 does not accept
+`--show-mutations=0`; the script dropped the option.
 
 Tracked, not blocking: a signed release tag (`git tag -s v4.0.0`; a release
 created from the GitHub UI is not signed), and moving the DI row of
