@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Exception;
 
-use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
 
 /**
  * The service graph could not be compiled or written (codes 3130–3139).
@@ -20,29 +20,35 @@ use KaririCode\Contract\Exception\Configuration;
  *
  *     $compiler->compile($container->freeze(), '/read-only/Services.php'); // 3130
  *
- * References: Spec V4.3.3 §8.4 (Configuration family); ADR-002.
+ * References: Spec V4.3.3 §8.4 (Configuration family); kariricode/exception
+ * ConfigurationException; ADR-002; ADR-009.
  *
  * @since 4.0.0
  */
-final class CompilationException extends DependencyInjectionException implements Configuration
+final class CompilationException extends ConfigurationFailure implements DependencyInjectionException
 {
+    private function __construct(DiCode $code, string $message)
+    {
+        parent::__construct(errorCode: $code, message: $message);
+    }
+
     public static function writeFailed(string $path, string $reason): self
     {
-        return new self("Cannot write compiled definitions to '{$path}': {$reason}.", 3130);
+        return new self(DiCode::CompilationWriteFailed, "Cannot write compiled definitions to '{$path}': {$reason}.");
     }
 
     public static function invalidClassName(string $name): self
     {
-        return new self("'{$name}' is not a valid PHP class or namespace name.", 3131);
+        return new self(DiCode::InvalidCompiledClassName, "'{$name}' is not a valid PHP class or namespace name.");
     }
 
     public static function unresolvableService(string $id, string $reason): self
     {
-        return new self("Cannot compile '{$id}': {$reason}.", 3132);
+        return new self(DiCode::UncompilableService, "Cannot compile '{$id}': {$reason}.");
     }
 
     public static function invalidGeneratedCode(string $reason): self
     {
-        return new self("Generated code failed the syntax check: {$reason}.", 3133);
+        return new self(DiCode::InvalidGeneratedCode, "Generated code failed the syntax check: {$reason}.");
     }
 }

@@ -17,6 +17,7 @@ use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
+use KaririCode\DependencyInjection\Exception\DiCode;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
 use PHPUnit\Framework\TestCase;
@@ -55,6 +56,22 @@ final class ExceptionHierarchyTest extends TestCase
             self::assertInstanceOf(ContainerExceptionInterface::class, $exception);
             self::assertGreaterThanOrEqual(3100, $exception->getCode());
             self::assertLessThanOrEqual(3169, $exception->getCode());
+            self::assertSame(DiCode::from((int) $exception->getCode()), self::errorCode($exception));
+            self::assertStringStartsWith(\sprintf('[DI_%d] ', $exception->getCode()), $exception->getMessage());
+        }
+
+        self::assertCount(\count(DiCode::cases()), $codes, 'every DiCase is thrown by exactly one factory');
+    }
+
+    public function testEveryCodeSitsInTheBlockRegisteredForThePrefix(): void
+    {
+        $block = DiCode::block();
+
+        self::assertSame('DI', DiCode::prefix());
+        self::assertSame([3100, 3169], [$block->first, $block->last]);
+
+        foreach (DiCode::cases() as $case) {
+            self::assertTrue($block->contains($case->value), $case->name);
         }
     }
 
@@ -92,11 +109,12 @@ final class ExceptionHierarchyTest extends TestCase
 
     public function testExceptionsCanOnlyBeCreatedThroughFactories(): void
     {
-        $constructor = new \ReflectionMethod(DependencyInjectionException::class, '__construct');
+        foreach (array_keys(self::EXPECTED_FAMILY) as $class) {
+            self::assertTrue(new \ReflectionMethod($class, '__construct')->isPrivate(), $class);
+            self::assertTrue(new \ReflectionClass($class)->implementsInterface(DependencyInjectionException::class), $class);
+        }
 
-        self::assertTrue($constructor->isProtected());
-        self::assertTrue($constructor->isFinal());
-        self::assertTrue(new \ReflectionClass(DependencyInjectionException::class)->isAbstract());
+        self::assertTrue(new \ReflectionClass(DependencyInjectionException::class)->isInterface());
     }
 
     /**
@@ -111,10 +129,10 @@ final class ExceptionHierarchyTest extends TestCase
 
         foreach (glob(\dirname(__DIR__, 3) . '/src/Exception/*.php') ?: [] as $file) {
             $class = 'KaririCode\\DependencyInjection\\Exception\\' . basename($file, '.php');
-            self::assertTrue(class_exists($class), $class);
+            self::assertTrue(class_exists($class) || interface_exists($class), $class);
             $reflector = new \ReflectionClass($class);
 
-            if ($reflector->isAbstract()) {
+            if ($reflector->isAbstract() || $reflector->isInterface() || $reflector->isEnum()) {
                 continue;
             }
 
@@ -130,6 +148,16 @@ final class ExceptionHierarchyTest extends TestCase
         }
 
         return $products;
+    }
+
+    private static function errorCode(\Throwable $exception): ?\KaririCode\Exception\ErrorCode
+    {
+        return match (true) {
+            $exception instanceof \KaririCode\Exception\ConfigurationException,
+            $exception instanceof \KaririCode\Exception\ContainerException,
+            $exception instanceof \KaririCode\Exception\NotFoundException => $exception->errorCode,
+            default => null,
+        };
     }
 
     private function sampleArgument(\ReflectionParameter $parameter): mixed

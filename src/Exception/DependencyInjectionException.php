@@ -8,23 +8,19 @@ use KaririCode\Contract\Exception\ExceptionInterface;
 use Psr\Container\ContainerExceptionInterface;
 
 /**
- * Root of the container's exceptions: catch it for any container failure.
+ * Marks the container's own exceptions: catch it for any container failure.
  *
- * Every concrete exception implements exactly one family of
- * kariricode/contract 2.11 (NotFound, ContainerFailure or Configuration) and
- * the PSR-11 exception interfaces, so the edge maps it by family and PSR-11
- * consumers keep working. Codes come from the registered range 3100–3169:
- *   3100–3109  registration (Configuration)
- *   3110–3119  resolution (NotFound 3110/3114, ContainerFailure otherwise)
- *   3120–3129  scope lifecycle (ContainerFailure)
- *   3130–3139  compilation (Configuration)
- *   3150–3159  circular dependencies (ContainerFailure)
- *   3160–3169  attribute discovery (Configuration)
+ * Every exception of this package extends the kariricode/exception base of
+ * exactly one kariricode/contract 2.11 family (NotFound, ContainerFailure or
+ * Configuration), implements this interface and the PSR-11 exception
+ * interfaces, and carries a DiCode case from block 3100–3169 in errorCode.
+ * The container uses the interface to tell its own failures, which pass
+ * through, from foreign ones, which it wraps.
  *
- * Preconditions: built only through the named factories of the subclasses;
- * the constructor is final and protected.
+ * Preconditions: implemented only by the exceptions in this namespace, each
+ * built through its named factories.
  *
- * Thread-safety: immutable once thrown.
+ * Thread-safety: an exception is immutable once thrown.
  *
  * Side effects: none.
  *
@@ -33,18 +29,11 @@ use Psr\Container\ContainerExceptionInterface;
  *     try { $container->get($id); } catch (DependencyInjectionException $failure) { $failure->getCode(); }
  *
  * References: Spec V4.3.3 §8.4 (exception families) and §8.5 (fail fast);
- * PHP-FIG PSR-11 §1.2; ecosystem error-code registry (DI 3100–3169).
+ * PHP-FIG PSR-11 §1.2; kariricode/exception CODE-BLOCKS.md (DI 3100–3169);
+ * ADR-009.
  *
  * @see https://www.php-fig.org/psr/psr-11/
  *
  * @since 4.0.0
  */
-abstract class DependencyInjectionException extends \RuntimeException implements
-    ExceptionInterface,
-    ContainerExceptionInterface
-{
-    final protected function __construct(string $message, int $code, ?\Throwable $previous = null)
-    {
-        parent::__construct($message, $code, $previous);
-    }
-}
+interface DependencyInjectionException extends ExceptionInterface, ContainerExceptionInterface {}

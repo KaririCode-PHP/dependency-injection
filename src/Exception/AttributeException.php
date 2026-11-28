@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Exception;
 
-use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
 
 /**
  * DI attributes on a class cannot be turned into a registration
@@ -21,31 +21,31 @@ use KaririCode\Contract\Exception\Configuration;
  *
  *     #[Singleton] #[Transient] final class Clock {} // 3160
  *
- * References: Spec V4.3.3 §8.4 (Configuration family).
+ * References: Spec V4.3.3 §8.4 (Configuration family); kariricode/exception
+ * ConfigurationException; ADR-009.
  *
  * @since 4.0.0
  */
-final class AttributeException extends DependencyInjectionException implements Configuration
+final class AttributeException extends ConfigurationFailure implements DependencyInjectionException
 {
+    private function __construct(DiCode $code, string $message)
+    {
+        parent::__construct(errorCode: $code, message: $message);
+    }
+
     /** @param list<string> $attributes */
     public static function conflictingLifecycle(string $class, array $attributes): self
     {
-        return new self(
-            "'{$class}' declares conflicting lifecycle attributes: " . implode(', ', $attributes) . '.',
-            3160,
-        );
+        return new self(DiCode::ConflictingLifecycle, "'{$class}' declares conflicting lifecycle attributes: " . implode(', ', $attributes) . '.');
     }
 
     public static function classNotFound(string $class): self
     {
-        return new self("Cannot register '{$class}': class does not exist.", 3161);
+        return new self(DiCode::AttributedClassNotFound, "Cannot register '{$class}': class does not exist.");
     }
 
     public static function missingLifecycle(string $class, string $attribute): self
     {
-        return new self(
-            "'{$class}' uses #[{$attribute}] without #[Singleton], #[Scoped] or #[Transient].",
-            3162,
-        );
+        return new self(DiCode::MissingLifecycle, "'{$class}' uses #[{$attribute}] without #[Singleton], #[Scoped] or #[Transient].");
     }
 }

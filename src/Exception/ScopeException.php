@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Exception;
 
-use KaririCode\Contract\Exception\ContainerFailure;
+use KaririCode\Exception\ContainerException as ContainerFailure;
 
 /**
  * A scoped service was requested, or a scope changed, against the scope
@@ -21,19 +21,25 @@ use KaririCode\Contract\Exception\ContainerFailure;
  *
  *     $container->beginScope('request'); // a second call throws 3121
  *
- * References: Spec V4.3.3 §8.4 (ContainerFailure family) and §12.
+ * References: Spec V4.3.3 §8.4 (ContainerFailure family) and §12;
+ * kariricode/exception ContainerException; ADR-009.
  *
  * @since 4.0.0
  */
-final class ScopeException extends DependencyInjectionException implements ContainerFailure
+final class ScopeException extends ContainerFailure implements DependencyInjectionException
 {
+    private function __construct(DiCode $code, string $message)
+    {
+        parent::__construct(errorCode: $code, message: $message);
+    }
+
     public static function notActive(string $scope): self
     {
-        return new self("Scope '{$scope}' is not active. Call beginScope('{$scope}') first.", 3120);
+        return new self(DiCode::ScopeNotActive, "Scope '{$scope}' is not active. Call beginScope('{$scope}') first.");
     }
 
     public static function alreadyActive(string $scope): self
     {
-        return new self("Scope '{$scope}' is already active.", 3121);
+        return new self(DiCode::ScopeAlreadyActive, "Scope '{$scope}' is already active.");
     }
 }

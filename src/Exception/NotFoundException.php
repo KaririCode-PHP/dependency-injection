@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Exception;
 
-use KaririCode\Contract\Exception\NotFound;
+use KaririCode\Exception\NotFoundException as NotFoundFailure;
 use Psr\Container\NotFoundExceptionInterface;
 
 /**
@@ -23,19 +23,25 @@ use Psr\Container\NotFoundExceptionInterface;
  *     if (!$container->has(Mailer::class)) { return; } // instead of catching
  *
  * References: Spec V4.3.3 §8.4 (NotFound family) and §9.3 (E-036);
+ * kariricode/exception NotFoundException; ADR-009;
  * PHP-FIG PSR-11 §1.1.2.
  *
  * @see https://www.php-fig.org/psr/psr-11/
  *
  * @since 4.0.0
  */
-final class NotFoundException extends DependencyInjectionException implements NotFound, NotFoundExceptionInterface
+final class NotFoundException extends NotFoundFailure implements DependencyInjectionException, NotFoundExceptionInterface
 {
     public private(set) string $serviceId = '';
 
+    private function __construct(DiCode $code, string $message)
+    {
+        parent::__construct(errorCode: $code, message: $message);
+    }
+
     public static function serviceNotFound(string $id): self
     {
-        $exception = new self("Service '{$id}' not found in the container.", 3110);
+        $exception = new self(DiCode::ServiceNotFound, "Service '{$id}' not found in the container.");
         $exception->serviceId = $id;
 
         return $exception;
@@ -44,8 +50,8 @@ final class NotFoundException extends DependencyInjectionException implements No
     public static function notInstantiable(string $class): self
     {
         $exception = new self(
+            DiCode::NotInstantiable,
             "'{$class}' is an interface, abstract class or has a non-public constructor; bind it to a concrete implementation.",
-            3114,
         );
         $exception->serviceId = $class;
 

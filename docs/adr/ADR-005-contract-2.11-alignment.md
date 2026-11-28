@@ -1,6 +1,6 @@
 # ADR-005: Alignment with kariricode/contract 2.11
 
-**Status:** Accepted
+**Status:** Accepted; the exception bases and codes are amended by ADR-009 (2026-11-27)
 **Date:** 2026-10-01
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 

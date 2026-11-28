@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.0.0 (revised 2026-10-01: contract families, ADR-005; failure events, ADR-006)
+Accepted — V4.0.0 (revised 2026-10-01: contract families, ADR-005; failure events, ADR-006; exception bases and codes, ADR-009, 2026-11-27)
 
 ## Date
 

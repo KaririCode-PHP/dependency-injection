@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Tests\Conformance;
 
+use KaririCode\Exception\ErrorCode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -72,7 +73,8 @@ final class ArfaConformanceTest extends TestCase
         self::assertLessThanOrEqual(2, self::inheritanceDepth($type), 'inheritance depth (§29.2)');
 
         if (enum_exists($class)) {
-            self::assertFalse(new \ReflectionEnum($class)->isBacked(), 'enums are pure (§10, E-003)');
+            // The error-code table is the one backed enum: kariricode/exception's ErrorCode extends BackedEnum (ADR-009).
+            self::assertSame($type->implementsInterface(ErrorCode::class), new \ReflectionEnum($class)->isBacked(), 'enums are pure (§10, E-003)');
         }
     }
 
