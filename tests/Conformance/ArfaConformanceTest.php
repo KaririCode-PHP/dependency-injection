@@ -153,24 +153,34 @@ final class ArfaConformanceTest extends TestCase
         $missing = [];
 
         foreach ($documents as $document) {
-            preg_match_all('#(docs/(?:adr|spec|quality)/[A-Za-z0-9._-]+\.md)#', (string) file_get_contents($document), $matches);
-
-            foreach ($matches[1] as $reference) {
-                if (! is_file($root . '/' . $reference)) {
-                    $missing[] = basename($document) . ' → ' . $reference;
-                }
-            }
-
-            preg_match_all('/\bADR-(\d{3})\b/', (string) file_get_contents($document), $adrs);
-
-            foreach (array_unique($adrs[1]) as $number) {
-                if ([] === (glob($root . "/docs/adr/ADR-{$number}-*.md") ?: [])) {
-                    $missing[] = basename($document) . " → ADR-{$number}";
-                }
-            }
+            $missing = [...$missing, ...self::unresolvedReferences($root, $document)];
         }
 
         self::assertSame([], $missing);
+    }
+
+    /** @return list<string> the files and ADR numbers $document cites that do not exist */
+    private static function unresolvedReferences(string $root, string $document): array
+    {
+        $text = (string) file_get_contents($document);
+        $missing = [];
+        preg_match_all('#(docs/(?:adr|spec|quality)/[A-Za-z0-9._-]+\.md)#', $text, $matches);
+
+        foreach ($matches[1] as $reference) {
+            if (! is_file($root . '/' . $reference)) {
+                $missing[] = basename($document) . ' → ' . $reference;
+            }
+        }
+
+        preg_match_all('/\bADR-(\d{3})\b/', $text, $adrs);
+
+        foreach (array_unique($adrs[1]) as $number) {
+            if ([] === (glob($root . "/docs/adr/ADR-{$number}-*.md") ?: [])) {
+                $missing[] = basename($document) . " → ADR-{$number}";
+            }
+        }
+
+        return $missing;
     }
 
     /** @param \ReflectionClass<object> $type */

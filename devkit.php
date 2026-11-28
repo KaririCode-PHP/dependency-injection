@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+// KaririCode Devkit (kcode) installs the toolchain into .kcode/ and runs it
+// with the configs committed at the root (ADR-008). Versions are exact, so
+// every run uses the toolchain the gates were last verified with (§32).
+// PHPUnit 12 is the line this package was reviewed on; Infection 0.29.14 is
+// the release kcode pairs with it, as in kariricode/property-inspector.
+return [
+    'root_configs' => true,
+    'tools' => [
+        'phpunit' => '12.5.37',
+        'phpstan' => '2.3.7',
+        'psalm' => '6.19.1',
+        'php-cs-fixer' => '3.95.27',
+        'infection/infection' => '0.29.14',
+        'tomasvotruba/cognitive-complexity' => '1.2.0',
+    ],
+];

@@ -1,5 +1,8 @@
 /vendor/
+/.kcode/
 /build/
 /sbom.cdx.json
 /composer.harness.json
 /composer.harness.lock
+.php-cs-fixer.cache
+.DS_Store

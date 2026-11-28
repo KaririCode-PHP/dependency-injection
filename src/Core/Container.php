@@ -130,6 +130,10 @@ final class Container implements BindableContainer, ContainerInterface
 
     // ── PSR-11 ───────────────────────────────────────────────────────────
 
+    /**
+     * @throws NotFoundException            when $id is unknown
+     * @throws DependencyInjectionException when building the entry fails
+     */
     #[\Override]
     public function get(string $id): mixed
     {

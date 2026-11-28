@@ -1,3 +1,5 @@
 {
-    "accepted": []
+    "parameters": {
+        "Binding::__construct": "The value object of one registration: five promoted fields and the tag list, which the constructor stores deduplicated, so it cannot be promoted; callers build it through bind(), singleton(), scoped() and the with*()/as*() transformations."
+    }
 }

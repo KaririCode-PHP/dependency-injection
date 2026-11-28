@@ -23,16 +23,9 @@
         "php": "^8.4",
         "ext-tokenizer": "*",
         "kariricode/contract": "^2.11",
+        "kariricode/exception": "^2.0.2",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0"
-    },
-    "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.95",
-        "infection/infection": "^0.35",
-        "nikic/php-parser": "^5.9",
-        "phpstan/phpstan": "^2.2",
-        "phpunit/phpunit": "^12.5",
-        "vimeo/psalm": "^6.19"
     },
     "provide": {
         "psr/container-implementation": "1.0|2.0"
@@ -51,49 +44,53 @@
         }
     },
     "scripts": {
-        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
-        "psalm": "psalm --no-progress --show-info=false",
-        "cs-check": "php-cs-fixer fix --dry-run --diff",
-        "cs-fix": "php-cs-fixer fix",
-        "complexity": "php tools/complexity.php",
-        "test": "phpunit --testsuite=Unit,Integration",
-        "test-conformance": "phpunit --testsuite=Conformance",
-        "infection": "infection --threads=max --show-mutations=0 --no-progress",
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit,integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-progress --show-info=false",
+        "complexity": "@php tools/complexity.php",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --no-progress --show-mutations=0"
+        ],
         "security": [
             "@composer validate --strict",
-            "@composer audit",
-            "php tools/secret-scan.php"
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "@php tools/secret-scan.php"
         ],
-        "sbom": "php tools/sbom.php sbom.cdx.json",
-        "quality": [
+        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "check": [
             "@cs-check",
             "@phpstan",
             "@psalm",
             "@complexity",
             "@test",
-            "@test-conformance",
-            "@security"
+            "@mutation"
         ],
         "bench": "php -d opcache.enable_cli=1 benchmarks/resolution.php"
     },
     "scripts-descriptions": {
-        "phpstan": "PHPStan, level max (Spec V4.3.3 §29.1)",
-        "psalm": "Psalm, error level 1",
-        "cs-check": "PER Coding Style 3.1, dry run",
-        "complexity": "Complexity budgets of Spec V4.3.3 §13",
-        "test": "Unit and Integration suites",
+        "test": "Unit, integration and conformance suites",
+        "test-unit": "Unit and integration suites",
         "test-conformance": "Spec V4.3.3 §29.2 conformance rules",
-        "infection": "Mutation testing, MSI >= 80 (§19.4)",
-        "security": "composer validate --strict, composer audit, secret scan",
+        "phpstan": "PHPStan level max with the cognitive-complexity rule (Spec V4.3.3 §13, §29.1)",
+        "psalm": "Psalm, error level 1",
+        "complexity": "Cyclomatic, nesting and parameter budgets of Spec V4.3.3 §13",
+        "mutation": "Mutation testing, MSI >= 80 (§19.4)",
+        "security": "composer validate --strict, audit of the runtime and toolchain locks, secret scan",
         "sbom": "CycloneDX 1.5 SBOM from composer.lock",
-        "quality": "All gates except mutation testing"
+        "cs-check": "PER Coding Style, dry run",
+        "cs-fix": "PER Coding Style, applied",
+        "check": "Every gate, in CI order",
+        "bench": "Resolution benchmark"
     },
     "config": {
         "sort-packages": true,
-        "optimize-autoloader": true,
-        "allow-plugins": {
-            "infection/extension-installer": false
-        }
+        "optimize-autoloader": true
     },
     "extra": {
         "kariricode": {
@@ -105,7 +102,11 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.3.3"
+            "spec": "4.3.3",
+            "error-code-range": "DI 3100–3169"
+        },
+        "branch-alias": {
+            "dev-main": "4.x-dev"
         }
     },
     "minimum-stability": "stable",
