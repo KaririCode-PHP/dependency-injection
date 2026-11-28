@@ -1,7 +1,7 @@
 # QD-V433 Compliance — kariricode/dependency-injection 4.0.0
 
 - **Status: PENDING**
-- **Date:** 2026-10-01
+- **Date:** 2026-11-27
 - **Specification:** KaririCode Spec V4.3.3 · ARFA 1.3 Level 1 · OWASP ASVS 5.0 Level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -11,44 +11,52 @@ not the verdict.
 
 ## 1. Gates required for PASS (§29.1)
 
-| Gate | Command | Local result (2026-10-01) | CI |
+| Gate | Command | Local result (2026-11-27) | CI |
 |---|---|---|---|
-| G1 static analysis | `composer phpstan` | level max, 0 errors | pending |
+| G1 static analysis | `composer phpstan` | level max over src, tests, tools and benchmarks, with the cognitive-complexity rule (≤ 15): 0 errors | pending |
 | G1 types | `composer psalm` | level 1, 0 errors | pending |
-| G1 style | `composer cs-check` | 0 files to fix | pending |
-| G1 complexity | `composer complexity` | 0 failures, empty baseline | pending |
-| G1 tests | `composer test` | 161 tests, 3,971 assertions (Unit, Integration) | pending |
-| G1 conformance | `composer test-conformance` | 254 checks, 1,126 assertions | pending |
-| G1 mutation | `composer infection` | MSI 88.6 % (940 mutants: 833 detected, 107 escaped; mutation coverage 100 %) | pending |
-| G1/G6 security | `composer security` | manifest valid, no advisories, 0 secrets | pending |
-| G2 documentation | review | type docblocks C1–C5 enforced by the conformance suite; ADR-001…007, SPEC-001 | — |
-| G4 declaration | `extra.kariricode` | arfa 1.3 / level 1, asvs 5.0 / level 2, spec 4.3.3 | — |
-| §32 SBOM | `composer sbom` | CycloneDX 1.5 generated from the harness lock | pending |
+| G1 style | `composer cs-check` | 0 of 107 files to fix | pending |
+| G1 complexity | `composer complexity` | 197 methods within cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; one accepted breach, `Binding::__construct` (6 parameters, ADR-008); soft: `Container` 23 and `BindingRegistry` 11 public methods | pending |
+| G1 tests | `composer test` | 426 tests, 5,257 assertions: unit 151, integration 11, conformance 264 | pending |
+| G1 conformance | `composer test-conformance` | 264 checks, 1,198 assertions | pending |
+| G1 mutation | `composer mutation` | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered); covered-code MSI 87.6 % | pending |
+| G1/G6 security | `composer security` | manifest valid; no advisories in the runtime lock or in `.kcode/composer.lock`; 0 secrets | pending |
+| G2 documentation | review | type docblocks C1–C5 enforced by the conformance suite; ADR-001…009, SPEC-001 | — |
+| G4 declaration | `extra.kariricode` | arfa 1.3 / level 1, asvs 5.0 / level 2, spec 4.3.3, error-code-range DI 3100–3169 | — |
+| §32 SBOM | `composer sbom` | CycloneDX 1.5 from `composer.lock`: 4 runtime components (kariricode/contract 2.12.1, kariricode/exception 2.0.2, psr/container 2.0.2, psr/event-dispatcher 1.0.0) | pending |
 
 ## 2. Blocking prerequisites
 
-1. Publish kariricode/contract 2.11.0 (its own QD is PENDING on the first CI
-   run and a signed tag). Until then `composer install` cannot resolve the
-   package outside a harness.
-2. Commit `composer.lock` resolved against the published contract (§32).
-3. First CI run of `.github/workflows/ci.yml`.
-4. Signed release tag (`git tag -s v4.0.0`).
+1. First CI run of `.github/workflows/ci.yml` on GitHub: the gates on
+   PHP 8.4 and the suites on PHP 8.5 with the lowest dependencies.
+
+Tracked, not blocking: a signed release tag (`git tag -s v4.0.0`; a release
+created from the GitHub UI is not signed), and moving the DI row of
+CODE-BLOCKS.md in kariricode/exception from claimed to released once the
+tag exists.
 
 ## 3. Local evidence
 
-- PHP 8.4.26, Composer 2.10, PHPUnit 12.5, PHPStan 2.2, Psalm 6.19,
-  PHP-CS-Fixer 3.95, Infection 0.35 (versions from the harness lock).
-- The contract was a local path stub holding the 2.11.0 types copied from
-  the KC Contract record (`ExceptionInterface`, six families,
-  `DI\BindableContainer`, `DI\ServiceProvider`); it is not shipped.
-- The conformance suite was checked against six planted violations
-  (non-final class, zero-argument getter, static property, `throw new`,
-  docblock without "Side effects:", marker of the wrong length): each was
-  reported.
-- Five reverted fixes were planted as mutants of the code (PSR-11 wrapping,
-  compiled `new`, lazy ghost constructor, decorator-only discovery, cycle
-  guard): each failed the suite; removing the cycle guard crashes PHP with a
-  segmentation fault.
+- PHP 8.4.28; KaririCode Devkit 1.2.2 with the root configs (ADR-008):
+  PHPUnit 12.5.37, PHPStan 2.3.7 with tomasvotruba/cognitive-complexity
+  1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.29.14.
+- `composer.lock` resolves kariricode/contract 2.12.1 and
+  kariricode/exception 2.0.2 from Packagist. The suites also pass with the
+  lowest versions the constraints allow (`composer update --prefer-lowest`:
+  kariricode/contract 2.11.0, psr/container 2.0.0) on PHP 8.4; CI runs them
+  on PHP 8.5.
+- Coverage (pcov, unit and integration): 98.6 % of lines (706/716), 96.8 %
+  of methods (184/190).
+- Mutation testing: Infection 0.29.14 generates 892 mutants where the
+  review of 2026-10-01 counted 940 with Infection 0.35 (MSI 88.6 %). The
+  109 survivors were not reviewed one by one in this pass.
+- In the review of 2026-10-01, the conformance suite was checked against
+  six planted violations (non-final class, zero-argument getter, static
+  property, `throw new`, docblock without "Side effects:", marker of the
+  wrong length): each was reported. Five reverted fixes were planted as
+  mutants of the code (PSR-11 wrapping, compiled `new`, lazy ghost
+  constructor, decorator-only discovery, cycle guard): each failed the
+  suite; removing the cycle guard crashes PHP with a segmentation fault.
 
 ## 4. Judgment calls and known deviations
 
@@ -59,6 +67,9 @@ not the verdict.
 | Psalm `MixedAssignment` suppressed project-wide | a container passes values of any type; uses narrow them first | `psalm.xml` |
 | Three targeted Psalm suppressions | numeric-string ids as array keys (2), dynamic instantiation (1) | source comments |
 | One PHPStan ignore | the benchmark instantiates a class it generates at run time | `phpstan.neon` |
+| `Container::get()` declares its own `@throws` | PHPStan 2.3 reads the contract's `@throws NotFound when …, ContainerFailure when …` as `NotFound` alone; the fix belongs in kariricode/contract | ADR-008 |
+| Exceptions on the kariricode/exception bases, `DependencyInjectionException` an interface | the container tells its own failures from foreign ones by it | ADR-009 |
+| Named arguments (§30) not enforced | 26 method calls, static calls and `new` in `src/` pass three or more positional arguments; the conformance suite does not check them yet | open item |
 | `Container` has 23 public methods, `BindingRegistry` 11 (soft budget 10) | the contract API plus registration helpers; splitting them would scatter one aggregate | ADR-007 |
 | ASVS 5.0 Level 2 requirement map | not written yet; relevant controls today: no secrets in compiled files, no PII in messages (E-047), atomic code generation | open item |
 | P5 profiling signal | supplied by the runtime profiler; events give per-service build time | ADR-006 |

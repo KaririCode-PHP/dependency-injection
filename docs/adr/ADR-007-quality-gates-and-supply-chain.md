@@ -1,6 +1,6 @@
 # ADR-007: Quality Gates and Supply Chain for Spec V4.3.3
 
-**Status:** Accepted
+**Status:** Accepted; superseded by ADR-008 (2026-11-27) in how the tools are installed and run, and in the lock file
 **Date:** 2026-10-01
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 

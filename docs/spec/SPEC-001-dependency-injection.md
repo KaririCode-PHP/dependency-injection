@@ -2,7 +2,7 @@
 
 ## Version
 
-4.0.0 — 2026-10-01
+4.0.0 — 2026-11-27
 
 | Field | Value |
 |---|---|
@@ -13,7 +13,7 @@
 | Contract | `kariricode/contract ^2.11` — `DI\BindableContainer`, `DI\ServiceProvider`, exception families |
 | PSR | PSR-11 (`provide: psr/container-implementation 1.0\|2.0`), PSR-14 events |
 | PHP | ^8.4 (native lazy objects, asymmetric visibility, typed constants), `ext-tokenizer` |
-| Error codes | 3100–3169 (ecosystem registry) |
+| Error codes | 3100–3169, prefix DI (`Exception\DiCode`), as CODE-BLOCKS.md of kariricode/exception registers it |
 
 ## Abstract
 
@@ -134,36 +134,36 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ## 6. Error Model
 
-`DependencyInjectionException` (abstract) implements `KaririCode\Contract\Exception\ExceptionInterface` and `Psr\Container\ContainerExceptionInterface`; its constructor is `final protected`, so instances come only from named factories. Messages never copy a foreign exception's message (E-047); the cause stays in `getPrevious()`.
+Every exception extends the kariricode/exception base of its family (`ConfigurationException`, `ContainerException` or `NotFoundException` of that package) and implements `DependencyInjectionException`, an interface that extends `KaririCode\Contract\Exception\ExceptionInterface` and `Psr\Container\ContainerExceptionInterface`. Constructors are private, so instances come only from named factories. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` and never copy a foreign exception's message (E-047); the cause stays in `getPrevious()` (ADR-009).
 
-| Code | Factory | Family |
-|---|---|---|
-| 3100 | `BindingException::duplicateBinding` | Configuration |
-| 3101 | `BindingException::invalidConcrete` | Configuration |
-| 3102 | `BindingException::frozenContainer` | Configuration |
-| 3103 | `BindingException::interfaceWithoutConcrete` | Configuration |
-| 3104 | `BindingException::incompleteContextualBinding` | Configuration |
-| 3105 | `BindingException::invalidScope` | Configuration |
-| 3106 | `BindingException::invalidDecorator` | Configuration |
-| 3107 | `BindingException::notBound` | Configuration |
-| 3110 | `NotFoundException::serviceNotFound` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
-| 3111 | `ContainerException::parameterNotResolvable` | ContainerFailure |
-| 3112 | `ContainerException::resolutionFailed` | ContainerFailure |
-| 3113 | `ContainerException::factoryError` | ContainerFailure |
-| 3114 | `NotFoundException::notInstantiable` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
-| 3115 | `ContainerException::dependencyNotFound` | ContainerFailure |
-| 3120 | `ScopeException::notActive` | ContainerFailure |
-| 3121 | `ScopeException::alreadyActive` | ContainerFailure |
-| 3130 | `CompilationException::writeFailed` | Configuration |
-| 3131 | `CompilationException::invalidClassName` | Configuration |
-| 3132 | `CompilationException::unresolvableService` | Configuration |
-| 3133 | `CompilationException::invalidGeneratedCode` | Configuration |
-| 3150 | `CircularDependencyException::detected` | ContainerFailure |
-| 3160 | `AttributeException::conflictingLifecycle` | Configuration |
-| 3161 | `AttributeException::classNotFound` | Configuration |
-| 3162 | `AttributeException::missingLifecycle` | Configuration |
+| Code | `DiCode` case | Factory | Family |
+|---|---|---|---|
+| 3100 | `DuplicateBinding` | `BindingException::duplicateBinding` | Configuration |
+| 3101 | `InvalidConcrete` | `BindingException::invalidConcrete` | Configuration |
+| 3102 | `FrozenContainer` | `BindingException::frozenContainer` | Configuration |
+| 3103 | `InterfaceWithoutConcrete` | `BindingException::interfaceWithoutConcrete` | Configuration |
+| 3104 | `IncompleteContextualBinding` | `BindingException::incompleteContextualBinding` | Configuration |
+| 3105 | `InvalidScope` | `BindingException::invalidScope` | Configuration |
+| 3106 | `InvalidDecorator` | `BindingException::invalidDecorator` | Configuration |
+| 3107 | `NotBound` | `BindingException::notBound` | Configuration |
+| 3110 | `ServiceNotFound` | `NotFoundException::serviceNotFound` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
+| 3111 | `ParameterNotResolvable` | `ContainerException::parameterNotResolvable` | ContainerFailure |
+| 3112 | `ResolutionFailed` | `ContainerException::resolutionFailed` | ContainerFailure |
+| 3113 | `FactoryError` | `ContainerException::factoryError` | ContainerFailure |
+| 3114 | `NotInstantiable` | `NotFoundException::notInstantiable` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
+| 3115 | `DependencyNotFound` | `ContainerException::dependencyNotFound` | ContainerFailure |
+| 3120 | `ScopeNotActive` | `ScopeException::notActive` | ContainerFailure |
+| 3121 | `ScopeAlreadyActive` | `ScopeException::alreadyActive` | ContainerFailure |
+| 3130 | `CompilationWriteFailed` | `CompilationException::writeFailed` | Configuration |
+| 3131 | `InvalidCompiledClassName` | `CompilationException::invalidClassName` | Configuration |
+| 3132 | `UncompilableService` | `CompilationException::unresolvableService` | Configuration |
+| 3133 | `InvalidGeneratedCode` | `CompilationException::invalidGeneratedCode` | Configuration |
+| 3150 | `CircularDependency` | `CircularDependencyException::detected` | ContainerFailure |
+| 3160 | `ConflictingLifecycle` | `AttributeException::conflictingLifecycle` | Configuration |
+| 3161 | `AttributedClassNotFound` | `AttributeException::classNotFound` | Configuration |
+| 3162 | `MissingLifecycle` | `AttributeException::missingLifecycle` | Configuration |
 
-3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks uniqueness, range and family.
+3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks uniqueness, range, family, the `DiCode` case and the prefix; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
 
 ---
 
@@ -175,8 +175,9 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 | `Container`, registries, `ScopeRegistry`, `AutoWiringResolver`, `LazyFactory`, `ContainerCompiler`, `ContextualBindingBuilder` | Entity / service | `final class` |
 | `ClassDiscoveryBridge` | Stateless service | `final readonly class` |
 | `Scope`, `ConcreteKind` | Enum | pure (E-003) |
-| `CompiledDefinitions`, `DeferredProvider` | Contract | `interface` |
-| `AbstractServiceProvider`, `DependencyInjectionException` | Base | `abstract class` |
+| `DiCode` | Enum | int-backed: the error-code table, which kariricode/exception's `ErrorCode` requires (ADR-009) |
+| `CompiledDefinitions`, `DeferredProvider`, `DependencyInjectionException` | Contract | `interface` |
+| `AbstractServiceProvider` | Base | `abstract class` |
 
 ---
 
@@ -217,29 +218,29 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 | No PII or foreign messages in exception messages (E-047) | `ExceptionHierarchyTest` |
 | PER Coding Style (E-045, E-046), generated code included | `composer cs-check`, ADR-007 |
 | Complexity budgets (§13) | `composer complexity` |
-| Property-based and mutation testing (§19.3, §19.4) | `BindingPropertyTest`, `composer infection` |
+| Property-based and mutation testing (§19.3, §19.4) | `BindingPropertyTest`, `composer mutation` |
 | G4 declaration (E-044) | `composer.json`, conformance suite |
 
 The conformance suite fails on each rule it checks: six planted violations were all reported.
 
 ---
 
-## 10. Quality Gates (measured 2026-10-01, PHP 8.4.26)
+## 10. Quality Gates (measured 2026-11-27, PHP 8.4.28)
 
 | Gate | Result |
 |---|---|
-| `composer phpstan` (level max; src, tests, tools, benchmarks) | 0 errors; one documented ignore (class generated by the benchmark) |
+| `composer phpstan` (level max; src, tests, tools, benchmarks; cognitive complexity ≤ 15) | 0 errors; one documented ignore (class generated by the benchmark) |
 | `composer psalm` (level 1, src) | 0 errors; `MixedAssignment` suppressed with reason, 3 targeted suppressions |
 | `composer cs-check` | 0 files to fix |
-| `composer complexity` | 189 methods, 0 failures, empty baseline; soft: `Container` 23 and `BindingRegistry` 11 public methods |
-| `composer test` | 161 tests, 3,971 assertions (Unit, Integration) |
-| `composer test-conformance` | 254 checks, 1,126 assertions |
-| Line coverage (pcov) | 98.6 % of lines (704/714), 96.7 % of methods |
-| `composer infection` | MSI 88.6 % (940 mutants: 833 detected, 107 escaped; mutation coverage 100 %) |
-| `composer security` | valid manifest; no advisories (harness lock); 0 secrets (scanner self-test passes) |
-| `composer sbom` | CycloneDX 1.5, valid UUIDv4 serial; 3 runtime components (harness lock) |
+| `composer complexity` | 197 methods; one accepted breach, `Binding::__construct` (ADR-008); soft: `Container` 23 and `BindingRegistry` 11 public methods |
+| `composer test` | 426 tests, 5,257 assertions (unit 151, integration 11, conformance 264) |
+| `composer test-conformance` | 264 checks, 1,198 assertions |
+| Line coverage (pcov) | 98.6 % of lines (706/716), 96.8 % of methods |
+| `composer mutation` | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered); Infection 0.29.14 |
+| `composer security` | valid manifest; no advisories in the runtime lock or in `.kcode/composer.lock`; 0 secrets |
+| `composer sbom` | CycloneDX 1.5, valid UUIDv4 serial; 4 runtime components |
 
-Status: PENDING until the first CI run, the committed lock file and a signed tag (QD-V433).
+Status: PENDING until the first CI run (QD-V433).
 
 ---
 
@@ -260,7 +261,6 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 
 ## 12. Known Limitations and Blockers
 
-- **kariricode/contract 2.11.0 is not on Packagist yet**; until it is, `composer require` fails and the lock file cannot be committed (§32).
 - **Coroutines**: resolution writes caches; warm singletons before sharing a container, and give each unit of work its own scope.
 - **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
 - **Decorators** apply to instances created after registration.
@@ -278,14 +278,14 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 | Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
-| Exception/ | 8 | base and seven families |
+| Exception/ | 9 | `DependencyInjectionException` (interface), `DiCode` and seven exceptions |
 | Integration/ | 1 | `ClassDiscoveryBridge` |
 | Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
 | Scope/ | 1 | `ScopeRegistry` |
-| **src** | **36** | 3 519 lines |
-| tests | 65 | 21 test classes (Unit, Integration, Conformance), fixtures, support |
+| **src** | **37** | 3 633 lines |
+| tests | 66 | 22 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 

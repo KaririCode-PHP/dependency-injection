@@ -4,8 +4,9 @@
 Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR-004)
     │                                          │
     ├── Lazy ghosts (ADR-001)                  ├── Contract 2.11 alignment (ADR-005)
-    ├── Compiled definitions (ADR-002)         └── Events for P5 (ADR-006)
-    └── Delivery: gates and supply chain (ADR-007)
+    ├── Compiled definitions (ADR-002)         ├── Events for P5 (ADR-006)
+    │                                          └── Exception bases, DiCode (ADR-009)
+    └── Delivery: gates and supply chain (ADR-007), toolchain (ADR-008)
 ```
 
 | Document | Topic |
@@ -18,4 +19,6 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-005](adr/ADR-005-contract-2.11-alignment.md) | kariricode/contract 2.11: BindableContainer, providers, exception families |
 | [ADR-006](adr/ADR-006-observability-events.md) | P5 through PSR-14 events |
 | [ADR-007](adr/ADR-007-quality-gates-and-supply-chain.md) | Spec V4.3.3 gates and supply chain |
-| [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration (PENDING) |
+| [ADR-008](adr/ADR-008-toolchain-through-kcode.md) | The toolchain through KaririCode Devkit, with the root configs |
+| [ADR-009](adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
+| [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |

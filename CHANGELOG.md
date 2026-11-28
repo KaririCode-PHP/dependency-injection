@@ -2,24 +2,27 @@
 
 All notable changes to `kariricode/dependency-injection`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [4.0.0] — unreleased
+## [Unreleased]
 
-Second validation pass: kariricode/contract 2.11 and Spec V4.3.3. The package was never installable, so these changes are recorded under the same unreleased version.
+## [4.0.0] — 2026-11-27
+
+Second validation pass: kariricode/contract 2.11 and Spec V4.3.3; third pass: kariricode/exception 2.0 and KaririCode Devkit (ADR-008, ADR-009). The package was never installable, so these changes are recorded under the same version. It replaces the `kariricode/di` placeholder repository, which had no source.
 
 ### Changed (breaking against the earlier 4.0.0 drafts)
 
 - `Container` implements `KaririCode\Contract\DI\BindableContainer` and PSR-11: `bind(string $abstract, callable|string|null $concrete = null, bool $singleton = false)` and `instance(string $abstract, mixed $value)` (ADR-005).
-- Requires `kariricode/contract ^2.11` (was the non-existent `^4.0`) and `psr/event-dispatcher ^1.0`.
+- Requires `kariricode/contract ^2.11` (was the non-existent `^4.0`), `kariricode/exception ^2.0.2` and `psr/event-dispatcher ^1.0`.
 - `instance()` accepts any value and replaces `parameter()`; `bind()` no longer takes pre-built objects (use `instance()` or `register()`).
 - Providers implement `KaririCode\Contract\DI\ServiceProvider` (`register(BindableContainer)`, `boot()`); the package's `ServiceProvider` is removed and deferred loading is `Provider\DeferredProvider`.
-- Exceptions implement the contract families: `NotFound`, `ContainerFailure` or `Configuration`; the root implements `Exception\ExceptionInterface`. The declared range is 3100–3169 (ecosystem registry); `BindingException::notBound` is 3107.
+- Exceptions implement the contract families: `NotFound`, `ContainerFailure` or `Configuration`, each through the `kariricode/exception` 2.0 base of its family, so the SPL parent follows the family (`\OutOfBoundsException`, `\LogicException`, `\InvalidArgumentException`) instead of `\RuntimeException`. `DependencyInjectionException` is an interface that every exception implements, with the contract's `ExceptionInterface` and PSR-11's `ContainerExceptionInterface`. The codes are `DiCode` cases in block 3100–3169 (prefix DI), as CODE-BLOCKS.md of `kariricode/exception` registers it; `$e->errorCode` is the case and messages start with `[DI_31xx]`. `BindingException::notBound` is 3107 (ADR-009).
 - Diagnostics are properties: `$bindings`, `$scopes`, `$singletons` (no zero-argument getters); `ScopeManager` is `ScopeRegistry`; registries expose `find()` (E-036).
 - `composer.json` declares `extra.kariricode.{arfa, asvs, spec}`.
 
 ### Added
 
 - PSR-14 events `ServiceResolved` and `ResolutionFailed` (ADR-006).
-- Spec V4.3.3 tooling: root `phpunit.xml.dist`, `phpstan.neon` (max), `psalm.xml` (level 1), PER-CS, `tools/complexity.php`, Infection, `tools/sbom.php`, `tools/secret-scan.php`, SHA-pinned CI (ADR-007).
+- Spec V4.3.3 tooling through KaririCode Devkit with the root configs (ADR-007, ADR-008): `phpunit.xml.dist`, `phpstan.neon` (max, with the cognitive-complexity rule), `psalm.xml` (level 1), PER-CS, the ecosystem `tools/complexity.php`, Infection, `tools/sbom.php`, `tools/secret-scan.php`; `composer.lock` committed; SHA-pinned CI with the suites also on PHP 8.5 and the lowest dependencies.
+- `DiCode`, the code table, checked against the registry by `CodeBlockRegistryTest`.
 - Conformance suite (§29.2), property-based test of `Binding`, contract-usage tests; type docblocks with Preconditions, Thread-safety, Side effects, Example and `@since`.
 
 ### Fixed
@@ -30,7 +33,8 @@ Second validation pass: kariricode/contract 2.11 and Spec V4.3.3. The package wa
 
 ### Removed
 
-- `kariricode/devkit` as the toolchain: the Specification prevails on component tooling.
+- The abstract `DependencyInjectionException` class and its `final protected` constructor: the root is an interface and each exception has a private constructor (ADR-009).
+- The tools in `require-dev`: KaririCode Devkit installs them and runs the committed configs (ADR-008).
 
 ## [4.0.0-draft.2] — 2026-09-30 (first execution-validated draft)
 

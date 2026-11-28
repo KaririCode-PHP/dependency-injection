@@ -14,9 +14,7 @@ Component providers type against `KaririCode\Contract\DI\BindableContainer` and 
 composer require kariricode/dependency-injection
 ```
 
-Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
-
-> **Status:** kariricode/contract 2.11.0 is not on Packagist yet. Until it is, install through a path repository that points at a checkout of the contract.
+Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^2.0.2`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
 
 ## Quick Start
 
@@ -124,7 +122,7 @@ new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class,
 
 ## Error Handling
 
-Every exception implements `Psr\Container\ContainerExceptionInterface` and one family of kariricode/contract.
+Every exception implements `Psr\Container\ContainerExceptionInterface`, `DependencyInjectionException` and one family of kariricode/contract, through the kariricode/exception base of that family. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` (ADR-009).
 
 | Exception | Codes | Family | When |
 |---|---|---|---|
@@ -138,19 +136,21 @@ Every exception implements `Psr\Container\ContainerExceptionInterface` and one f
 
 ## Quality
 
-| Gate | Result (local, PHP 8.4.26) |
+| Gate | Result (local, PHP 8.4.28, 2026-11-27) |
 |---|---|
 | PHPStan level max · Psalm level 1 · PER-CS | 0 errors · 0 errors · 0 files to fix |
-| Complexity (§13) | 0 failures |
-| Tests | 161 tests, 3,971 assertions (Unit, Integration) |
-| Conformance (§29.2) | 254 checks, 1,126 assertions |
-| Mutation testing | MSI 88.6 % (940 mutants: 833 detected, 107 escaped; mutation coverage 100 %) |
+| Complexity (§13) | 197 methods; one accepted breach (ADR-008) |
+| Tests | 162 tests, 4,059 assertions (unit, integration) |
+| Conformance (§29.2) | 264 checks, 1,198 assertions |
+| Mutation testing | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered) |
 
 Status: PENDING until the first CI run — see [QD-V433](docs/quality/QD-V433-COMPLIANCE.md).
 
 ```bash
-composer quality     # cs-check, phpstan, psalm, complexity, test, test-conformance, security
-composer infection   # MSI >= 80
+composer install     # the runtime, from composer.lock
+kcode init           # the toolchain pinned in devkit.php, into .kcode/
+composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
+composer security    # validate, audit of both locks, secret scan
 composer bench
 ```
 
@@ -170,6 +170,8 @@ composer bench
 | [ADR-005](docs/adr/ADR-005-contract-2.11-alignment.md) | kariricode/contract 2.11 alignment |
 | [ADR-006](docs/adr/ADR-006-observability-events.md) | P5 through PSR-14 events |
 | [ADR-007](docs/adr/ADR-007-quality-gates-and-supply-chain.md) | Gates and supply chain |
+| [ADR-008](docs/adr/ADR-008-toolchain-through-kcode.md) | The toolchain through KaririCode Devkit |
+| [ADR-009](docs/adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | |
 
 ## License
