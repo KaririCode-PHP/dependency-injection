@@ -26,7 +26,7 @@ Packagist.
 | Item | Before (ADR-007) | Now |
 |---|---|---|
 | Tools | `require-dev`: PHP-CS-Fixer, Infection, nikic/php-parser, PHPStan, PHPUnit, Psalm | `devkit.php`: PHPUnit 12.5.37, PHPStan 2.3.7 with tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.29.14; no `require-dev` |
-| Cognitive complexity | the package's AST tool | the PHPStan rule, over `src`, `tests`, `tools` and `benchmarks` |
+| Cognitive complexity | the package's AST tool | the PHPStan rule, over `src`, `tests` and `benchmarks` |
 | Cyclomatic, nesting, parameters | the package's AST tool | the ecosystem's `kcode complexity` over `src` |
 | Parameter exemption | constructors of `final readonly` classes and attributes | constructors of readonly classes whose parameters are all promoted; `Binding::__construct` is in the baseline, because it stores its tag list deduplicated and so cannot promote it |
 | Mutation testing | `composer infection` | `composer mutation`, every thread: the tests write compiled containers to uniquely named temporary paths |
