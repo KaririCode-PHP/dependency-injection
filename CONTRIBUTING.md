@@ -11,7 +11,7 @@ composer security    # validate, audit of the runtime and toolchain locks, secre
 
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
 installs the tools and runs this repository's configs (ADR-008). Install
-1.2.2 and check it against its published SHA-256. Mutation testing needs
+1.3.1 and check it against its published SHA-256. Mutation testing needs
 pcov or Xdebug.
 
 ## Gates (KaririCode Spec V4.3.3 §29.1)

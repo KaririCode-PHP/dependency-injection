@@ -1,6 +1,6 @@
 # ADR-008: Quality Gates through KaririCode Devkit, with the Root Configs
 
-**Status:** Accepted; supersedes ADR-007 in how the tools are installed and run, and in the lock file
+**Status:** Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1); supersedes ADR-007 in how the tools are installed and run, and in the lock file
 **Date:** 2026-11-27
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -27,7 +27,7 @@ Packagist.
 |---|---|---|
 | Tools | `require-dev`: PHP-CS-Fixer, Infection, nikic/php-parser, PHPStan, PHPUnit, Psalm | `devkit.php`: PHPUnit 12.5.37, PHPStan 2.3.7 with tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.29.14; no `require-dev` |
 | Cognitive complexity | the package's AST tool | the PHPStan rule, over `src`, `tests`, `tools` and `benchmarks` |
-| Cyclomatic, nesting, parameters | the package's AST tool | the ecosystem's `tools/complexity.php` over `src` |
+| Cyclomatic, nesting, parameters | the package's AST tool | the ecosystem's `kcode complexity` over `src` |
 | Parameter exemption | constructors of `final readonly` classes and attributes | constructors of readonly classes whose parameters are all promoted; `Binding::__construct` is in the baseline, because it stores its tag list deduplicated and so cannot promote it |
 | Mutation testing | `composer infection` | `composer mutation`, every thread: the tests write compiled containers to uniquely named temporary paths |
 | `composer security` | validate, audit, secret scan | the same, auditing both the runtime lock and `.kcode/composer.lock` |
@@ -47,6 +47,13 @@ what it throws: `NotFoundException` and `DependencyInjectionException`.
 CI installs kcode by version and SHA-256 and runs the gates on PHP 8.4,
 then the suites on PHP 8.5 with the lowest versions the constraints allow.
 Actions are pinned by commit SHA; pull requests run dependency review.
+
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
 
 ## Alternatives Considered
 
@@ -80,4 +87,4 @@ Not affected: the decision concerns delivery.
 - KaririCode Spec V4.3.3 §13, §19, §29, §32.
 - ADR-007 (the gates and their budgets).
 - kariricode/circuit-breaker ADR-005 and kariricode/async-primitives ADR-008 (the same move).
-- KaririCode Devkit 1.2.2: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2
+- KaririCode Devkit 1.3.1: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1

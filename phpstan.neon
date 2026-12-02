@@ -9,14 +9,11 @@ parameters:
     paths:
         - src
         - tests
-        - tools
         - benchmarks
     tmpDir: build/phpstan
-    # kcode installs these into .kcode/ (ADR-008): PHPUnit for the tests and
-    # nikic/php-parser for tools/complexity.php and the conformance suite.
+    # kcode installs PHPUnit into .kcode/ for the tests (ADR-008).
     scanDirectories:
         - .kcode/vendor/phpunit/phpunit/src
-        - .kcode/vendor/nikic/php-parser/lib
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true
     cognitive_complexity:
