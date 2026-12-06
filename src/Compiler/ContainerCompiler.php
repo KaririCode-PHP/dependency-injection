@@ -127,20 +127,20 @@ final class ContainerCompiler
         string $className = self::DEFAULT_CLASS,
         string $namespace = self::DEFAULT_NAMESPACE,
     ): void {
-        $code = $this->generate($source, $className, $namespace);
+        $code = $this->generate(source: $source, className: $className, namespace: $namespace);
         $directory = \dirname($outputPath);
 
         if (file_exists($directory) && ! is_dir($directory)) {
             throw CompilationException::writeFailed($outputPath, 'parent path exists and is not a directory');
         }
 
-        if (! is_dir($directory) && ! mkdir($directory, 0o755, true) && ! is_dir($directory)) {
+        if (! is_dir($directory) && ! mkdir(directory: $directory, permissions: 0o755, recursive: true) && ! is_dir($directory)) {
             throw CompilationException::writeFailed($outputPath, 'cannot create directory');
         }
 
         $temporary = $outputPath . '.' . bin2hex(random_bytes(6)) . '.tmp';
 
-        if (false === file_put_contents($temporary, $code, LOCK_EX)) {
+        if (false === file_put_contents(filename: $temporary, data: $code, flags: LOCK_EX)) {
             throw CompilationException::writeFailed($outputPath, 'cannot write temporary file');
         }
 
@@ -182,7 +182,7 @@ final class ContainerCompiler
 
             $method = 'service' . \count($methodMap);
             $methodMap[$binding->id] = $method;
-            $methods .= $this->factoryMethod($method, $binding, $source);
+            $methods .= $this->factoryMethod(method: $method, binding: $binding, source: $source);
         }
 
         $code = strtr(self::TEMPLATE, [
@@ -240,7 +240,7 @@ final class ContainerCompiler
             return '$c->lazy(' . $class . '::class)';
         }
 
-        $arguments = $this->compileArguments($reflector, $concrete, $source);
+        $arguments = $this->compileArguments(class: $reflector, consumer: $concrete, source: $source);
 
         return null === $arguments
             ? '$c->autowire(' . $class . '::class)'
@@ -261,7 +261,7 @@ final class ContainerCompiler
                 break;
             }
 
-            $argument = $this->compileArgument($parameter, $consumer, $source);
+            $argument = $this->compileArgument(parameter: $parameter, consumer: $consumer, source: $source);
 
             if (null === $argument) {
                 return null;
@@ -284,7 +284,7 @@ final class ContainerCompiler
         }
 
         if (null !== $parameter->classType) {
-            return $this->compileClassArgument($parameter, $parameter->classType, $consumer, $source);
+            return $this->compileClassArgument(parameter: $parameter, type: $parameter->classType, consumer: $consumer, source: $source);
         }
 
         if ($parameter->optional) {
@@ -355,7 +355,7 @@ final class ContainerCompiler
             };
         }
 
-        $scope = substr($name, 0, $separator);
+        $scope = substr(string: $name, offset: 0, length: $separator);
         $constant = substr($name, $separator + 2);
         $declaring = $reflection->getDeclaringClass();
 

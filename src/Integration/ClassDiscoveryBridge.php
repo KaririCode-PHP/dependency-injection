@@ -78,7 +78,7 @@ final readonly class ClassDiscoveryBridge
 
         foreach ($reflector->getAttributes(Decorator::class) as $attribute) {
             $decorator = $attribute->newInstance();
-            $this->container->decorate($decorator->decorates, $reflector->getName(), $decorator->priority);
+            $this->container->decorate(serviceId: $decorator->decorates, decoratorClass: $reflector->getName(), priority: $decorator->priority);
         }
 
         $lifecycle = $this->lifecycleOf($reflector);

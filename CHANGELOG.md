@@ -4,6 +4,10 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Every call in `src/` with three or more arguments names them (Spec V4.3.3 §30), and the conformance suite checks it per source file (`testCallsWithThreeOrMoreArgumentsNameThem`). Behaviour is unchanged.
+
 ## [4.0.0] — 2026-11-27
 
 Second validation pass: kariricode/contract 2.11 and Spec V4.3.3; third pass: kariricode/exception 2.0 and KaririCode Devkit (ADR-008, ADR-009). The package was never installable, so these changes are recorded under the same version. It replaces the `kariricode/di` placeholder repository, which had no source.

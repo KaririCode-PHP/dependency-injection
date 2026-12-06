@@ -55,7 +55,7 @@ final class AutoWiringResolver
      */
     public function resolveParameters(string $class, ContainerInterface $container, array $overrides = []): array
     {
-        return $this->resolveArguments($this->constructorPlan($class), $class, $container, $overrides);
+        return $this->resolveArguments(plan: $this->constructorPlan($class), consumer: $class, container: $container, overrides: $overrides);
     }
 
     /**
@@ -81,7 +81,7 @@ final class AutoWiringResolver
 
             $arguments[] = \array_key_exists($parameter->name, $overrides)
                 ? $overrides[$parameter->name]
-                : $this->resolveParameter($parameter, $consumer, $container);
+                : $this->resolveParameter(parameter: $parameter, consumer: $consumer, container: $container);
         }
 
         return $arguments;
@@ -121,7 +121,7 @@ final class AutoWiringResolver
 
     public function beginResolving(string $class): void
     {
-        if (\in_array($class, $this->stack, true)) {
+        if (\in_array(needle: $class, haystack: $this->stack, strict: true)) {
             throw CircularDependencyException::detected([...$this->stack, $class]);
         }
 

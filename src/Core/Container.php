@@ -151,7 +151,7 @@ final class Container implements BindableContainer, ContainerInterface
         // entry of the failed chain, so an empty guard means no caller is
         // still resolving. Kept off the success path on purpose.
         if ([] === $this->resolving) {
-            $this->events?->dispatch(new ResolutionFailed($id, $failure->getCode(), $failure::class));
+            $this->events?->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
         }
 
         throw $failure;
@@ -182,9 +182,9 @@ final class Container implements BindableContainer, ContainerInterface
     public function bind(string $abstract, callable|string|null $concrete = null, bool $singleton = false): void
     {
         $this->register(new Binding(
-            $abstract,
-            $this->concreteFor($abstract, $concrete),
-            $singleton ? Scope::Singleton : Scope::Transient,
+            id: $abstract,
+            concrete: $this->concreteFor($abstract, $concrete),
+            scope: $singleton ? Scope::Singleton : Scope::Transient,
         ));
     }
 
@@ -204,7 +204,7 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function singleton(string $abstract, callable|string|null $concrete = null): void
     {
-        $this->bind($abstract, $concrete, true);
+        $this->bind(abstract: $abstract, concrete: $concrete, singleton: true);
     }
 
     /**
@@ -214,7 +214,7 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function scoped(string $abstract, callable|string|null $concrete = null, string $scope = 'request'): void
     {
-        $this->register(new Binding($abstract, $this->concreteFor($abstract, $concrete), Scope::Scoped, $scope));
+        $this->register(new Binding(id: $abstract, concrete: $this->concreteFor($abstract, $concrete), scope: Scope::Scoped, scopeName: $scope));
     }
 
     /**
@@ -234,7 +234,7 @@ final class Container implements BindableContainer, ContainerInterface
             throw BindingException::invalidConcrete($abstract, 'lazy bindings require an instantiable user-defined class');
         }
 
-        $this->register(new Binding($abstract, $target, $scope, Scope::Scoped === $scope ? $scopeName : null, true));
+        $this->register(new Binding(id: $abstract, concrete: $target, scope: $scope, scopeName: Scope::Scoped === $scope ? $scopeName : null, lazy: true));
     }
 
     /** Registers a fully specified binding. Duplicate ids throw 3100; use replace(). */
@@ -278,7 +278,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** Wraps $serviceId with $decoratorClass (higher priority = outer). */
     public function decorate(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
-        $this->decorators->register($serviceId, $decoratorClass, $priority);
+        $this->decorators->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
     }
 
     // ── Scopes ───────────────────────────────────────────────────────────
@@ -361,10 +361,10 @@ final class Container implements BindableContainer, ContainerInterface
         $consumer = $function->getClosureScopeClass()?->getName() ?? \Closure::class;
 
         return $callable(...$this->resolver->resolveArguments(
-            AutoWiringResolver::planOf($function),
-            $consumer,
-            $this,
-            $parameters,
+            plan: AutoWiringResolver::planOf($function),
+            consumer: $consumer,
+            container: $this,
+            overrides: $parameters,
         ));
     }
 
@@ -392,7 +392,7 @@ final class Container implements BindableContainer, ContainerInterface
         $this->contextual->freeze();
         $this->decorators->freeze();
 
-        return new CompilationSource($this->bindings, $this->contextual, $this->decorators);
+        return new CompilationSource(bindings: $this->bindings, contextual: $this->contextual, decorators: $this->decorators);
     }
 
     /**
@@ -475,9 +475,9 @@ final class Container implements BindableContainer, ContainerInterface
             Scope::Transient => $this->buildDecorated($binding),
             Scope::Singleton => $this->cachedSingleton($binding->id, fn(): mixed => $this->buildDecorated($binding)),
             Scope::Scoped => $this->cachedScoped(
-                (string) $binding->scopeName,
-                $binding->id,
-                fn(): mixed => $this->buildDecorated($binding),
+                scope: (string) $binding->scopeName,
+                id: $binding->id,
+                factory: fn(): mixed => $this->buildDecorated($binding),
             ),
         };
     }
@@ -528,7 +528,7 @@ final class Container implements BindableContainer, ContainerInterface
 
         try {
             /** @psalm-suppress MixedMethodCall building arbitrary classes is the container's job */
-            return new $class(...$this->resolver->resolveParameters($class, $this, $overrides));
+            return new $class(...$this->resolver->resolveParameters(class: $class, container: $this, overrides: $overrides));
         } finally {
             $this->resolver->endResolving($class);
         }
@@ -556,7 +556,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** @param \Closure(): mixed $factory */
     private function cachedScoped(string $scope, string $id, \Closure $factory): mixed
     {
-        return $this->scopes->remember($scope, $id, $factory);
+        return $this->scopes->remember(scope: $scope, id: $id, factory: $factory);
     }
 
     private function applyDecorators(string $id, mixed $instance): mixed

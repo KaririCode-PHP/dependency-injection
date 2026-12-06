@@ -72,27 +72,27 @@ final readonly class Binding
 
     public function asSingleton(): self
     {
-        return new self($this->id, $this->concrete, Scope::Singleton, null, $this->lazy, $this->tags);
+        return new self(id: $this->id, concrete: $this->concrete, scope: Scope::Singleton, scopeName: null, lazy: $this->lazy, tags: $this->tags);
     }
 
     public function asScoped(string $name): self
     {
-        return new self($this->id, $this->concrete, Scope::Scoped, $name, $this->lazy, $this->tags);
+        return new self(id: $this->id, concrete: $this->concrete, scope: Scope::Scoped, scopeName: $name, lazy: $this->lazy, tags: $this->tags);
     }
 
     public function asTransient(): self
     {
-        return new self($this->id, $this->concrete, Scope::Transient, null, $this->lazy, $this->tags);
+        return new self(id: $this->id, concrete: $this->concrete, scope: Scope::Transient, scopeName: null, lazy: $this->lazy, tags: $this->tags);
     }
 
     public function asLazy(): self
     {
-        return new self($this->id, $this->concrete, $this->scope, $this->scopeName, true, $this->tags);
+        return new self(id: $this->id, concrete: $this->concrete, scope: $this->scope, scopeName: $this->scopeName, lazy: true, tags: $this->tags);
     }
 
     public function withTags(string ...$tags): self
     {
-        return new self($this->id, $this->concrete, $this->scope, $this->scopeName, $this->lazy, array_values($tags));
+        return new self(id: $this->id, concrete: $this->concrete, scope: $this->scope, scopeName: $this->scopeName, lazy: $this->lazy, tags: array_values($tags));
     }
 
     /**
@@ -103,7 +103,7 @@ final readonly class Binding
     {
         $lazy = $this->lazy && \is_string($concrete) && class_exists($concrete);
 
-        return new self($this->id, $concrete, $this->scope, $this->scopeName, $lazy, $this->tags);
+        return new self(id: $this->id, concrete: $concrete, scope: $this->scope, scopeName: $this->scopeName, lazy: $lazy, tags: $this->tags);
     }
 
     // ── Diagnostics ──────────────────────────────────────────────────────

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\DependencyInjection\Tests\Conformance;
 
 use KaririCode\Exception\ErrorCode;
+use PhpParser\Node;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -130,6 +133,24 @@ final class ArfaConformanceTest extends TestCase
         }
     }
 
+    /** sprintf()-style calls take a format and its values, and a dynamic call cannot be named: both are exempt. */
+    #[DataProvider('sourceTypes')]
+    public function testCallsWithThreeOrMoreArgumentsNameThem(string $path, string $class): void
+    {
+        $this->addToAssertionCount(1);
+        $ast = new ParserFactory()->createForNewestSupportedVersion()->parse((string) file_get_contents($path)) ?? [];
+
+        foreach (new NodeFinder()->findInstanceOf($ast, Node\Expr\CallLike::class) as $call) {
+            if ($call->isFirstClassCallable() || \count($call->getArgs()) < 3 || self::isFormatCall($call)) {
+                continue;
+            }
+
+            foreach ($call->getArgs() as $argument) {
+                self::assertTrue(null !== $argument->name || $argument->unpack, "{$path}:{$call->getStartLine()} passes an unnamed argument (§30)");
+            }
+        }
+    }
+
     #[DataProvider('sourceTypes')]
     public function testThrowSitesUseNamedFactories(string $path, string $class): void
     {
@@ -183,6 +204,12 @@ final class ArfaConformanceTest extends TestCase
         }
 
         return $missing;
+    }
+
+    private static function isFormatCall(Node\Expr\CallLike $call): bool
+    {
+        return $call instanceof Node\Expr\FuncCall
+            && (! $call->name instanceof Node\Name || \in_array(needle: $call->name->toLowerString(), haystack: ['sprintf', 'printf', 'vsprintf'], strict: true));
     }
 
     /** @param \ReflectionClass<object> $type */

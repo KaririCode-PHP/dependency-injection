@@ -59,6 +59,6 @@ final class ContextualBindingBuilder
             throw BindingException::incompleteContextualBinding();
         }
 
-        $this->registry->set($this->consumer, $this->dependency, $concrete);
+        $this->registry->set(consumer: $this->consumer, dependency: $this->dependency, concrete: $concrete);
     }
 }
