@@ -1,12 +1,44 @@
-# KaririCode DependencyInjection
+# KaririCode Dependency Injection
+
+[![CI](https://github.com/KaririCode-PHP/dependency-injection/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/dependency-injection/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/dependency-injection)](https://packagist.org/packages/kariricode/dependency-injection)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+
+PSR-11 container with auto-wiring, contextual bindings, decorators, scopes, lazy ghosts and compiled definitions.
 
 PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableContainer`: auto-wiring, contextual bindings, decorators, named scopes, deferred providers, native lazy ghosts, PSR-14 events and ahead-of-time compiled definitions.
 
-Part of the [KaririCode Framework](https://kariricode.org) · ARFA 1.3 Level 1 · KaririCode Spec V4.3.3.
+## Contents
+
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Service providers](#service-providers)
+- [Registration](#registration)
+- [Observability](#observability)
+- [Compiled definitions](#compiled-definitions)
+- [Attributes](#attributes)
+- [Performance](#performance)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
 
 ## Overview
 
 Component providers type against `KaririCode\Contract\DI\BindableContainer` and `ServiceProvider`; this package is the container behind those contracts. Services are resolved from bindings or by auto-wiring constructors, and the same graph can be compiled into plain PHP (`new \Class(...)`) for production. Runtime and compiled modes are tested against each other.
+
+## Requirements
+
+Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^2.0.2`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
 
 ## Installation
 
@@ -14,9 +46,7 @@ Component providers type against `KaririCode\Contract\DI\BindableContainer` and 
 composer require kariricode/dependency-injection
 ```
 
-Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^2.0.2`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
-
-## Quick Start
+## Usage
 
 ```php
 use KaririCode\DependencyInjection\Core\Container;
@@ -29,7 +59,7 @@ $container->instance('redis.dsn', getenv('REDIS_DSN'));
 $mailer = $container->get(SmtpMailer::class); // auto-wired
 ```
 
-## Service Providers
+## Service providers
 
 ```php
 use KaririCode\Contract\DI\BindableContainer;
@@ -87,7 +117,7 @@ $container = new Container($psr14Dispatcher);
 
 `ServiceResolved(id, nanoseconds)` is dispatched after each build and `ResolutionFailed(id, code, exception class)` once per failing `get()`, without messages. Cached singletons are not reported, and without a dispatcher nothing is measured.
 
-## Compiled Definitions
+## Compiled definitions
 
 ```php
 use KaririCode\DependencyInjection\Compiler\ContainerCompiler;
@@ -120,7 +150,11 @@ final class CachingLogger implements LoggerInterface
 new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class, CachingLogger::class]);
 ```
 
-## Error Handling
+## Performance
+
+`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
+
+## Errors
 
 Every exception implements `Psr\Container\ContainerExceptionInterface`, `DependencyInjectionException` and one family of kariricode/contract, through the kariricode/exception base of that family. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` (ADR-009).
 
@@ -134,7 +168,20 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | `CompilationException` | 3130–3133 | `Configuration` | the graph cannot be compiled or written |
 | `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
 
-## Quality
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | DI 3100–3169 |
+
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
+## Development
 
 | Gate | Result (local, PHP 8.4.28, 2026-11-27) |
 |---|---|
@@ -154,10 +201,6 @@ composer security    # validate, audit of both locks, secret scan
 composer bench
 ```
 
-## Performance
-
-`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
-
 ## Documentation
 
 | Document | Topic |
@@ -174,6 +217,22 @@ composer bench
 | [ADR-009](docs/adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | |
 
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/dependency-injection/issues);
+pull requests must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT © Walmir Silva — see [LICENSE](LICENSE).
+[MIT](LICENSE) © Walmir Silva
