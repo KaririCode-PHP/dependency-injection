@@ -14,3 +14,20 @@ Security-relevant behaviour of this package:
 - exception messages and failure events never copy a foreign exception's
   message (Spec V4.3.3 E-047);
 - generated code is syntax-checked and written atomically.
+
+## ASVS 5.0 requirement map
+
+The target is level 2 (`extra.kariricode.asvs`). ASVS verifies applications, so each
+row names what the package does toward a requirement and what stays with the
+application. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
+
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V1.3.2 no dynamic code from input | 1 | the compiled container is generated from the frozen graph only: ids, class names and default values are written as `var_export` literals, class and namespace names are checked as identifiers (3131), and the code is parsed (`token_get_all(TOKEN_PARSE)`) before it is written; nothing is `eval`ed | compile at build time and deploy the file read-only | `testRejectsInvalidClassAndNamespaceNames`, `testReservedWordClassNameIsCaughtByTheSyntaxCheck`, `testOutputIsDeterministicAndParseable` |
+| V14.2.2 sensitive data in server-side caches | 2 | `instance()` values, which often hold secrets, are never written to the compiled file: such bindings stay runtime-only | — | `testRuntimeOnlyDefinitionsAreListed` |
+| V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks and scans for secrets | keep the application's own inventory | CI, `composer sbom` |
+| V15.2.2 resource-demanding functionality | 2 | circular dependencies through autowiring, factories and aliases fail with `CircularDependencyException` instead of recursing; a failed resolution releases the guard | — | `testDetectsCyclesThroughAutowiring`, `testDetectsCyclesThroughFactories`, `testDetectsCyclesThroughAliases`, `testCyclesInCompiledCodeAreDetected`, `testAFailedResolutionReleasesTheCycleGuard` |
+| V16.2.5 sensitive data in logs | 2 | `ResolutionFailed` carries the error code and the exception class, never a message, so a listener cannot copy a factory's data into telemetry | — | `testAnUnknownIdIsReportedAsNotFound`, `testANestedFailureIsReportedOnceForTheRequestedId` |
+| V16.5.1 generic error messages | 2 | exception messages never copy a foreign exception's message (E-047); the cause stays reachable as `getPrevious()` | answer clients without exception messages | `testForeignMessagesAreNotCopied` |
+| V16.5.3 fail securely | 2 | the compiled file is written to a temporary file and renamed, so a failed or partial write never replaces the previous file | — | `testCompileWritesAtomicallyIntoNewDirectories`, `testParentPathThatIsAFileIsRejectedWithoutWarnings` |
