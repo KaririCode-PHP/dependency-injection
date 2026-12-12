@@ -23,6 +23,7 @@ PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableCont
 - [Compiled definitions](#compiled-definitions)
 - [Attributes](#attributes)
 - [Performance](#performance)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -165,6 +166,13 @@ new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class,
 ## Performance
 
 `composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
+
+## Limits
+
+- `lazy()` takes only instantiable user-defined classes: a factory or a pre-built instance cannot be lazy ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
+- A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
+- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)).
+- There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 
 ## Errors
 
