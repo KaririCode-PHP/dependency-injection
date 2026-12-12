@@ -8,6 +8,16 @@ declare(strict_types=1);
 // PHPUnit 12 is the line this package was reviewed on; Infection 0.29.14 is
 // on the line kcode suggests (^0.29), as in kariricode/property-inspector.
 return [
+    // Spec 4.6 §13.4: the README's performance figures rest on this workload;
+    // kcode perf:cachegrind gates its instructions against the baseline.
+    'performance' => [
+        'benchmarks' => [
+            'dependency-injection' => ['script' => 'tools/quality/devkit-instructions.php'],
+        ],
+        'modes' => ['opcache'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
     'root_configs' => true,
     'tools' => [
         'phpunit' => '12.5.37',
