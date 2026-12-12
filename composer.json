@@ -72,7 +72,8 @@
             "@test",
             "@mutation"
         ],
-        "bench": "php -d opcache.enable_cli=1 benchmarks/resolution.php"
+        "bench": "php -d opcache.enable_cli=1 benchmarks/resolution.php",
+        "perf-cachegrind": "kcode --no-docker perf:cachegrind"
     },
     "scripts-descriptions": {
         "test": "Unit, integration and conformance suites",

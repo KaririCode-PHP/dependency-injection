@@ -165,7 +165,7 @@ new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class,
 
 ## Performance
 
-`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
+`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
 
 ## Limits
 
