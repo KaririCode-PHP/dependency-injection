@@ -25,6 +25,8 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  * kariricode/exception ContainerException; ADR-009.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ScopeException extends ContainerFailure implements DependencyInjectionException
 {

@@ -25,6 +25,8 @@ namespace KaririCode\DependencyInjection\Attribute;
  * References: Spec V4.3.3 §28 (attributes as metadata); ADR-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final readonly class Singleton

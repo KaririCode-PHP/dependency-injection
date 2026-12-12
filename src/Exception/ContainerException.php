@@ -29,6 +29,8 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  * @see https://www.php-fig.org/psr/psr-11/meta/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ContainerException extends ContainerFailure implements DependencyInjectionException
 {

@@ -27,6 +27,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  * kariricode/exception ConfigurationException; ADR-009.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class BindingException extends ConfigurationFailure implements DependencyInjectionException
 {

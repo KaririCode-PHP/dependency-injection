@@ -35,6 +35,8 @@ use KaririCode\DependencyInjection\Exception\AttributeException;
  * References: Spec V4.3.3 §29 (optional ecosystem integration).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class ClassDiscoveryBridge
 {

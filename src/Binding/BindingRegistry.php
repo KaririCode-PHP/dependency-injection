@@ -26,6 +26,8 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  * References: ARFA 1.3 P1; Spec V4.3.3 §9.3 (E-036); ADR-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class BindingRegistry
 {

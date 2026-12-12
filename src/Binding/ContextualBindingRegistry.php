@@ -27,6 +27,8 @@ use Psr\Container\ContainerInterface;
  * @see https://laravel.com/docs/container#contextual-binding
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ContextualBindingRegistry
 {

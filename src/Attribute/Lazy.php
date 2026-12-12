@@ -27,6 +27,8 @@ namespace KaririCode\DependencyInjection\Attribute;
  * @see https://wiki.php.net/rfc/lazy-objects
  *
  * @since 4.0.0
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final readonly class Lazy {}

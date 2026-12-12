@@ -27,6 +27,8 @@ use KaririCode\DependencyInjection\Core\Container;
  * References: Symfony DependencyInjection, "Compiling the Container"; ADR-002.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface CompiledDefinitions
 {

@@ -23,6 +23,8 @@ namespace KaririCode\DependencyInjection\Attribute;
  * References: Spec V4.3.3 §12 (state scoped to a unit of work).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final readonly class Scoped

@@ -25,6 +25,8 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  * ContainerException; ADR-004; ADR-009.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class CircularDependencyException extends ContainerFailure implements DependencyInjectionException
 {

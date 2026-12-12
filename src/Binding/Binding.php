@@ -28,6 +28,8 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  * readonly classes, so derived data is a query method); ADR-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class Binding
 {

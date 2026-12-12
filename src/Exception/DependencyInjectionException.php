@@ -35,5 +35,7 @@ use Psr\Container\ContainerExceptionInterface;
  * @see https://www.php-fig.org/psr/psr-11/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface DependencyInjectionException extends ExceptionInterface, ContainerExceptionInterface {}

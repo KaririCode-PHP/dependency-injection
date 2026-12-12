@@ -24,6 +24,8 @@ namespace KaririCode\DependencyInjection\Binding;
  * References: Spec V4.3.3 §10 (pure enums by default), E-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 enum Scope
 {

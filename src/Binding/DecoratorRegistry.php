@@ -26,6 +26,8 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  * References: Gamma et al., Design Patterns (1994), Decorator; ADR-002.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class DecoratorRegistry
 {

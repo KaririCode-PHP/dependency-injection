@@ -30,6 +30,8 @@ namespace KaririCode\DependencyInjection\Lazy;
  * @see https://wiki.php.net/rfc/lazy-objects
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class LazyFactory
 {
