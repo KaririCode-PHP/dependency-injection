@@ -21,6 +21,8 @@ namespace KaririCode\DependencyInjection\Binding;
  * References: Spec V4.3.3 §10, E-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 enum ConcreteKind
 {

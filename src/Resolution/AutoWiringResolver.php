@@ -35,6 +35,8 @@ use Psr\Container\ContainerInterface;
  * Injection pattern" (2004); ADR-004.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class AutoWiringResolver
 {

@@ -42,6 +42,8 @@ use Psr\Container\ContainerInterface;
  * @see https://php-di.org/doc/performances.html
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ContainerCompiler
 {

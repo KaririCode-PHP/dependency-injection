@@ -24,6 +24,8 @@ use KaririCode\DependencyInjection\Binding\DecoratorRegistry;
  * References: ARFA 1.3 P1; ADR-002, ADR-003.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class CompilationSource
 {

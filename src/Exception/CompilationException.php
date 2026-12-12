@@ -24,6 +24,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  * ConfigurationException; ADR-002; ADR-009.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class CompilationException extends ConfigurationFailure implements DependencyInjectionException
 {

@@ -37,6 +37,8 @@ use KaririCode\Contract\DI\ServiceProvider;
  * @see https://laravel.com/docs/providers#deferred-providers
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface DeferredProvider extends ServiceProvider
 {

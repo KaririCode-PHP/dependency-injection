@@ -23,6 +23,8 @@ namespace KaririCode\DependencyInjection\Attribute;
  * References: Spec V4.3.3 §28.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER)]
 final readonly class Inject

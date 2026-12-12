@@ -26,6 +26,8 @@ use KaririCode\Contract\DI\ServiceProvider;
  * References: Spec V4.3.3 §31 (Provider/ directory of every component).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 abstract class AbstractServiceProvider implements ServiceProvider
 {

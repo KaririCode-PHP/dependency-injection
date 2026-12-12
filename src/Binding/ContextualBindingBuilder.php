@@ -24,6 +24,8 @@ use Psr\Container\ContainerInterface;
  * References: Spec V4.3.3 §8.5 (fail fast).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ContextualBindingBuilder
 {

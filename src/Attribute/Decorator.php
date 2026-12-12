@@ -27,6 +27,8 @@ namespace KaririCode\DependencyInjection\Attribute;
  * References: Gamma et al., Design Patterns (1994), Decorator.
  *
  * @since 4.0.0
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final readonly class Decorator

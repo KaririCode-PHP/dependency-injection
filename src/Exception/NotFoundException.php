@@ -29,6 +29,8 @@ use Psr\Container\NotFoundExceptionInterface;
  * @see https://www.php-fig.org/psr/psr-11/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class NotFoundException extends NotFoundFailure implements DependencyInjectionException, NotFoundExceptionInterface
 {

@@ -32,6 +32,8 @@ use KaririCode\DependencyInjection\Exception\ScopeException;
  * References: Spec V4.3.3 §12 (concurrency and state safety).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ScopeRegistry
 {

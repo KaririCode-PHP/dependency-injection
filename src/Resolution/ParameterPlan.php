@@ -24,6 +24,8 @@ use KaririCode\DependencyInjection\Attribute\Inject;
  * References: Spec V4.3.3 §5.2 (value object).
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class ParameterPlan
 {

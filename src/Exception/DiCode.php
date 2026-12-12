@@ -43,6 +43,8 @@ use KaririCode\Exception\ErrorCode;
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *
  * @since 4.0.0
+ *
+ * @api
  */
 enum DiCode: int implements ErrorCode
 {
