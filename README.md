@@ -49,6 +49,7 @@ composer require kariricode/dependency-injection
 ## Usage
 
 ```php
+// illustrative — FileLogger, SmtpMailer and the other classes are your application's
 use KaririCode\DependencyInjection\Core\Container;
 
 $container = new Container();
@@ -62,6 +63,7 @@ $mailer = $container->get(SmtpMailer::class); // auto-wired
 ## Service providers
 
 ```php
+// illustrative — RateLimiter and $container are your application's
 use KaririCode\Contract\DI\BindableContainer;
 use KaririCode\Contract\DI\ServiceProvider;
 
@@ -85,6 +87,7 @@ Implement `KaririCode\DependencyInjection\Provider\DeferredProvider` (adds `prov
 ## Registration
 
 ```php
+// illustrative — the bound classes and $container are your application's
 $container->bind(Handler::class);                                    // new instance per get()
 $container->bind(Connection::class, PgConnection::class, singleton: true);
 $container->singleton(Clock::class, SystemClock::class);              // same as singleton: true
@@ -101,6 +104,7 @@ $container->replace(LoggerInterface::class, NullLogger::class);       // explici
 `bind()` treats a closure, an array callable, an invokable object or a `'Class::method'` string as a factory that receives the container; a class name is auto-wired; any other string is an alias of another id. A plain function name is an alias, not a factory: wrap it as `my_factory(...)`. Binding an id twice throws `BindingException` 3100 — use `replace()`.
 
 ```php
+// illustrative — continues the scoped binding above
 $container->beginScope('request');
 $context = $container->get(RequestContext::class);   // same instance until endScope()
 $container->endScope('request');
@@ -112,6 +116,9 @@ $report = $container->make(ReportGenerator::class, ['format' => 'pdf']);   // al
 ## Observability
 
 ```php
+// illustrative — $psr14Dispatcher is your application's PSR-14 dispatcher
+use KaririCode\DependencyInjection\Core\Container;
+
 $container = new Container($psr14Dispatcher);
 ```
 
@@ -120,6 +127,7 @@ $container = new Container($psr14Dispatcher);
 ## Compiled definitions
 
 ```php
+// illustrative — a build step; $container is your application's
 use KaririCode\DependencyInjection\Compiler\ContainerCompiler;
 
 // build or deploy step
@@ -138,6 +146,9 @@ assert([] === $container->missingRuntimeBindings());
 ## Attributes
 
 ```php
+// illustrative — LoggerInterface is your application's interface
+use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+
 #[Singleton(id: LoggerInterface::class)]
 final class FileLogger implements LoggerInterface {}
 
