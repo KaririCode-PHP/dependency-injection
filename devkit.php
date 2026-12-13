@@ -18,6 +18,7 @@ return [
         'tolerance' => 0.01,
         'instruction_baseline' => 'tools/quality/devkit-instructions.json',
     ],
+    'quality_profile' => 'kariricode',
     'root_configs' => true,
     'tools' => [
         'phpunit' => '12.5.37',
