@@ -12,11 +12,13 @@ use KaririCode\DependencyInjection\Tests\Fixture\AbstractService;
 use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class BindingTest extends TestCase
 {
-    public function testClassifiesTheConcreteOnce(): void
+    #[Test]
+    public function classifiesTheConcreteOnce(): void
     {
         self::assertSame(ConcreteKind::ClassName, new Binding('a', FileLogger::class)->kind);
         self::assertSame(ConcreteKind::Alias, new Binding('b', LoggerInterface::class)->kind);
@@ -24,7 +26,8 @@ final class BindingTest extends TestCase
         self::assertSame(ConcreteKind::Instance, new Binding('d', new FileLogger())->kind);
     }
 
-    public function testTransformationsReturnNewInstances(): void
+    #[Test]
+    public function transformationsReturnNewInstances(): void
     {
         $original = new Binding('svc', FileLogger::class, tags: ['a']);
         $singleton = $original->asSingleton();
@@ -40,14 +43,16 @@ final class BindingTest extends TestCase
         self::assertFalse($original->lazy);
     }
 
-    public function testWithTagsDeduplicates(): void
+    #[Test]
+    public function withTagsDeduplicates(): void
     {
         $binding = new Binding('svc', FileLogger::class)->withTags('a', 'b', 'a');
 
         self::assertSame(['a', 'b'], $binding->tags);
     }
 
-    public function testWithConcreteKeepsScopeScopeNameAndTags(): void
+    #[Test]
+    public function withConcreteKeepsScopeScopeNameAndTags(): void
     {
         $binding = new Binding('svc', FileLogger::class, Scope::Scoped, 'request', true, ['t'])
             ->withConcrete(CustomLogger::class);
@@ -59,7 +64,8 @@ final class BindingTest extends TestCase
         self::assertFalse($binding->withConcrete(static fn(): FileLogger => new FileLogger())->lazy);
     }
 
-    public function testConcreteDescription(): void
+    #[Test]
+    public function concreteDescription(): void
     {
         self::assertSame(FileLogger::class, new Binding('a', FileLogger::class)->concreteDescription());
         self::assertSame('alias of ' . LoggerInterface::class, new Binding('b', LoggerInterface::class)->concreteDescription());
@@ -67,65 +73,80 @@ final class BindingTest extends TestCase
         self::assertSame('instance of ' . FileLogger::class, new Binding('d', new FileLogger())->concreteDescription());
     }
 
-    public function testRejectsEmptyId(): void
+    #[Test]
+    public function rejectsEmptyId(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('service id must not be empty');
 
         new Binding('', FileLogger::class);
     }
 
-    public function testRejectsBindingThatResolvesToItself(): void
+    #[Test]
+    public function rejectsBindingThatResolvesToItself(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('binding resolves to itself');
 
         new Binding(LoggerInterface::class, LoggerInterface::class);
     }
 
-    public function testRejectsNonInstantiableClassConcrete(): void
+    #[Test]
+    public function rejectsNonInstantiableClassConcrete(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('is not instantiable');
 
         new Binding(LoggerInterface::class, AbstractService::class);
     }
 
-    public function testScopedBindingRequiresScopeName(): void
+    #[Test]
+    public function scopedBindingRequiresScopeName(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3105);
+        $this->expectExceptionMessage('scoped bindings require a scope name');
 
         new Binding('x', FileLogger::class, Scope::Scoped);
     }
 
-    public function testScopeNameIsOnlyValidForScopedBindings(): void
+    #[Test]
+    public function scopeNameIsOnlyValidForScopedBindings(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3105);
+        $this->expectExceptionMessage('is only valid for scoped bindings');
 
         new Binding('x', FileLogger::class, Scope::Singleton, 'request');
     }
 
-    public function testLazyRequiresClassName(): void
+    #[Test]
+    public function lazyRequiresClassName(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('lazy bindings require a class name');
 
         new Binding('x', LoggerInterface::class, lazy: true);
     }
 
-    public function testScopeSharing(): void
+    #[Test]
+    public function scopeSharing(): void
     {
         self::assertFalse(Scope::Transient->isShared());
         self::assertTrue(Scope::Singleton->isShared());
         self::assertTrue(Scope::Scoped->isShared());
     }
 
-    public function testEmptyStringConcreteIsRejected(): void
+    #[Test]
+    public function emptyStringConcreteIsRejected(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('concrete must not be an empty string');
 
         new Binding('service', '');
     }

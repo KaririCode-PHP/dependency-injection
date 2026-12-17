@@ -4,6 +4,66 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.1.0] — 2026-12-17
+
+Declares KaririCode Specification 4.8.1. Nothing in the public API is
+removed or renamed; codes and messages stay as they were, except the
+message of 3133 (ADR-010).
+
+### Added
+
+- One named constructor per rule (§8.4, E-073):
+  `BindingException::emptyId()`, `emptyConcrete()`,
+  `concreteNotInstantiable()`, `selfBinding()`, `lazyNeedsClassName()`,
+  `lazyNeedsUserClass()`, `notAStaticFactory()`, `idNotInstantiable()`,
+  `overridesNeedAClassBinding()`, `contextualBindingAfterFreeze()`,
+  `decoratorAfterFreeze()`, `scopeNameMissing()`, `scopeNameOnUnscoped()`,
+  `decoratorNotFound()`, `decoratorNotInstantiable()`,
+  `decoratorWithoutInner()` and `tagWithoutBinding()`;
+  `CompilationException::parentNotADirectory()`, `directoryNotCreated()`,
+  `temporaryFileNotWritten()`, `renameFailed()`, `bindingNotCompilable()`
+  and `generatedCodeInvalid(\ParseError)`. The container calls them where
+  it finds each fault, so `getFile()` and `getLine()` point there (E-074).
+- Typed failure data, `public private(set)`: `BindingException::$serviceId`,
+  `$concrete`, `$decorator`, `$scope`, `$consumer`, `$operation`;
+  `CompilationException::$path`, `$className`, `$serviceId`,
+  `$generatedLine`; `ContainerException::$serviceId`, `$consumer`,
+  `$parameter`; `AttributeException::$class`, `$attributes`, `$attribute`;
+  `ScopeException::$scope`; `CircularDependencyException::$chain`.
+- `tests/Conformance/ExceptionShapeTest.php` (the shape of §8.4 and the line
+  each named constructor reports), `TestNamesTest.php` (§19.8 names) and
+  `tests/Unit/Exception/FailureDataTest.php` (each rule's code, message and
+  data); behaviour tests now check which rule fired, not only its code.
+- ADR-010.
+
+### Changed
+
+- 3133 gives the line of the generated file that failed the syntax check;
+  PHP's message stays in `getPrevious()` (E-047).
+- A registration after `freeze()` of a contextual binding or a decorator
+  sets `$consumer` or `$decorator` and the service id, instead of a composed
+  text in `$serviceId`.
+- The `dependency-injection` lane reads every service it resolves,
+  disables the cycle collector, fails on a short count and runs with
+  OPcache and with JIT; the baseline is re-recorded with Devkit 1.9.0
+  (§13.4, E-094).
+- The eight inline analyser overrides name the tool limitation beside them
+  (E-077).
+- Test methods drop the `test` prefix and carry `#[Test]` (§19.8, E-091).
+- CI installs KaririCode Devkit 1.9.0, pinned by SHA-256;
+  `composer.json` declares Specification 4.8.1 and
+  `docs/quality/QD-V480-COMPLIANCE.md` records the gates.
+- The coding-standard rule set is named `@PER-CS3x0`, as PHP-CS-Fixer now
+  names it.
+
+### Deprecated
+
+- `BindingException::invalidConcrete()`, `invalidScope()`,
+  `invalidDecorator()` and `notBound()`;
+  `CompilationException::writeFailed()`, `unresolvableService()` and
+  `invalidGeneratedCode()`: they take a text, and go in 6.0.0. They keep
+  their 5.0.0 behaviour.
+
 ## [5.0.0] — 2026-12-16
 
 The folders of `src/` follow the project structure of the KaririCode

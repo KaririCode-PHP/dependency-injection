@@ -41,7 +41,7 @@ final class ContextualBindingRegistry
     public function set(string $consumer, string $dependency, string|\Closure $concrete): void
     {
         if ($this->frozen) {
-            throw BindingException::frozenContainer("{$consumer} → {$dependency}");
+            throw BindingException::contextualBindingAfterFreeze($consumer, $dependency);
         }
 
         $this->bindings[$consumer][$dependency] = $concrete;

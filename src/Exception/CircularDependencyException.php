@@ -12,6 +12,7 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  * Preconditions: detected while resolving, whether the cycle runs through
  * constructors, factories, aliases or compiled code; the message lists the
  * whole chain.
+ * The path is typed data, `$chain` (Specification 4.8.1 §8.4; ADR-010).
  *
  * Thread-safety: immutable once thrown.
  *
@@ -21,8 +22,8 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  *     // A needs B, B needs A: "Circular dependency detected: A → B → A."
  *
- * References: Spec V4.3.3 §8.4 (ContainerFailure family); kariricode/exception
- * ContainerException; ADR-004; ADR-009.
+ * References: Specification 4.8.1 §8.4 (ContainerFailure family); kariricode/exception
+ * ContainerException; ADR-004; ADR-009; ADR-010.
  *
  * @since 4.0.0
  *
@@ -30,6 +31,9 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  */
 final class CircularDependencyException extends ContainerFailure implements DependencyInjectionException
 {
+    /** @var list<string> The resolution path, first element to the repeated one. */
+    public private(set) array $chain = [];
+
     private function __construct(DiCode $code, string $message)
     {
         parent::__construct(errorCode: $code, message: $message);
@@ -38,6 +42,9 @@ final class CircularDependencyException extends ContainerFailure implements Depe
     /** @param list<string> $chain Resolution path, first element to the repeated one. */
     public static function detected(array $chain): self
     {
-        return new self(DiCode::CircularDependency, 'Circular dependency detected: ' . implode(' → ', $chain) . '.');
+        $circular = new self(DiCode::CircularDependency, 'Circular dependency detected: ' . implode(' → ', $chain) . '.');
+        $circular->chain = $chain;
+
+        return $circular;
     }
 }

@@ -9,6 +9,7 @@ use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
 use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class BindingRegistryTest extends TestCase
@@ -20,7 +21,8 @@ final class BindingRegistryTest extends TestCase
         $this->registry = new BindingRegistry();
     }
 
-    public function testStoresAndReadsBindings(): void
+    #[Test]
+    public function storesAndReadsBindings(): void
     {
         $binding = new Binding('logger', FileLogger::class);
         $this->registry->set($binding);
@@ -32,7 +34,8 @@ final class BindingRegistryTest extends TestCase
         self::assertSame(['logger' => $binding], $this->registry->all());
     }
 
-    public function testRefusesSilentOverwrite(): void
+    #[Test]
+    public function refusesSilentOverwrite(): void
     {
         $this->registry->set(new Binding('logger', FileLogger::class));
 
@@ -42,7 +45,8 @@ final class BindingRegistryTest extends TestCase
         $this->registry->set(new Binding('logger', CustomLogger::class));
     }
 
-    public function testReplaceOverridesAndReindexesTags(): void
+    #[Test]
+    public function replaceOverridesAndReindexesTags(): void
     {
         $this->registry->set(new Binding('logger', FileLogger::class, tags: ['old']));
         $this->registry->replace(new Binding('logger', CustomLogger::class, tags: ['new']));
@@ -53,7 +57,8 @@ final class BindingRegistryTest extends TestCase
         self::assertSame(['new'], $this->registry->allTags());
     }
 
-    public function testTaggedKeepsRegistrationOrder(): void
+    #[Test]
+    public function taggedKeepsRegistrationOrder(): void
     {
         $this->registry->set(new Binding('b', FileLogger::class, tags: ['group']));
         $this->registry->set(new Binding('a', FileLogger::class, tags: ['group']));
@@ -61,7 +66,8 @@ final class BindingRegistryTest extends TestCase
         self::assertSame(['b', 'a'], $this->registry->tagged('group'));
     }
 
-    public function testRemoveDropsBindingAndTagEntries(): void
+    #[Test]
+    public function removeDropsBindingAndTagEntries(): void
     {
         $this->registry->set(new Binding('logger', FileLogger::class, tags: ['group']));
         $this->registry->remove('logger');
@@ -70,7 +76,8 @@ final class BindingRegistryTest extends TestCase
         self::assertSame([], $this->registry->tagged('group'));
     }
 
-    public function testFreezeBlocksEveryWrite(): void
+    #[Test]
+    public function freezeBlocksEveryWrite(): void
     {
         $this->registry->set(new Binding('logger', FileLogger::class));
         $this->registry->freeze();

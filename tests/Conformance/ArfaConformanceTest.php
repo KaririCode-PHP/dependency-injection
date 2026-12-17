@@ -9,6 +9,7 @@ use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -50,7 +51,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** @param class-string $class */
     #[DataProvider('sourceTypes')]
-    public function testFileHoldsOneStrictlyTypedSymbolAtItsPsr4Path(string $path, string $class): void
+    #[Test]
+    public function fileHoldsOneStrictlyTypedSymbolAtItsPsr4Path(string $path, string $class): void
     {
         $source = (string) file_get_contents($path);
 
@@ -61,7 +63,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** @param class-string $class */
     #[DataProvider('sourceTypes')]
-    public function testNamingAndShape(string $path, string $class): void
+    #[Test]
+    public function namingAndShape(string $path, string $class): void
     {
         $type = new \ReflectionClass($class);
         $short = $type->getShortName();
@@ -83,7 +86,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** @param class-string $class */
     #[DataProvider('sourceTypes')]
-    public function testMethodsAvoidTheBannedForms(string $path, string $class): void
+    #[Test]
+    public function methodsAvoidTheBannedForms(string $path, string $class): void
     {
         $this->addToAssertionCount(1);
 
@@ -101,7 +105,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** @param class-string $class */
     #[DataProvider('sourceTypes')]
-    public function testNoPropertyHooks(string $path, string $class): void
+    #[Test]
+    public function noPropertyHooks(string $path, string $class): void
     {
         $this->addToAssertionCount(1);
 
@@ -112,7 +117,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** @param class-string $class */
     #[DataProvider('sourceTypes')]
-    public function testTypeDocblockStatesTheFiveCriteria(string $path, string $class): void
+    #[Test]
+    public function typeDocblockStatesTheFiveCriteria(string $path, string $class): void
     {
         $docblock = (string) new \ReflectionClass($class)->getDocComment();
 
@@ -122,7 +128,8 @@ final class ArfaConformanceTest extends TestCase
     }
 
     #[DataProvider('sourceTypes')]
-    public function testSectionMarkersAre72Characters(string $path, string $class): void
+    #[Test]
+    public function sectionMarkersAre72Characters(string $path, string $class): void
     {
         $this->addToAssertionCount(1);
 
@@ -135,7 +142,8 @@ final class ArfaConformanceTest extends TestCase
 
     /** sprintf()-style calls take a format and its values, and a dynamic call cannot be named: both are exempt. */
     #[DataProvider('sourceTypes')]
-    public function testCallsWithThreeOrMoreArgumentsNameThem(string $path, string $class): void
+    #[Test]
+    public function callsWithThreeOrMoreArgumentsNameThem(string $path, string $class): void
     {
         $this->addToAssertionCount(1);
         $ast = new ParserFactory()->createForNewestSupportedVersion()->parse((string) file_get_contents($path)) ?? [];
@@ -152,12 +160,14 @@ final class ArfaConformanceTest extends TestCase
     }
 
     #[DataProvider('sourceTypes')]
-    public function testThrowSitesUseNamedFactories(string $path, string $class): void
+    #[Test]
+    public function throwSitesUseNamedFactories(string $path, string $class): void
     {
         self::assertStringNotContainsString('throw new ', (string) file_get_contents($path), "{$class} (§8.4)");
     }
 
-    public function testComposerDeclaresTheConformance(): void
+    #[Test]
+    public function composerDeclaresTheConformance(): void
     {
         /** @var array{extra: array{kariricode: array{arfa: array{version: string, level: int}, asvs: array{version: string, level: int}, spec: string}}} $manifest */
         $manifest = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -166,10 +176,11 @@ final class ArfaConformanceTest extends TestCase
         self::assertSame(['version' => '1.3', 'level' => 1], $kariricode['arfa']);
         self::assertSame('5.0', $kariricode['asvs']['version']);
         self::assertContains($kariricode['asvs']['level'], [1, 2, 3]);
-        self::assertSame('4.6.0', $kariricode['spec']);
+        self::assertSame('4.8.1', $kariricode['spec']);
     }
 
-    public function testDocumentationReferencesResolve(): void
+    #[Test]
+    public function documentationReferencesResolve(): void
     {
         $root = \dirname(__DIR__, 2);
         $documents = [$root . '/README.md', ...(glob($root . '/docs/*/*.md') ?: []), ...(glob($root . '/docs/*.md') ?: [])];

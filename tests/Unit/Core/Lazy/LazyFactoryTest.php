@@ -8,6 +8,7 @@ use KaririCode\DependencyInjection\Core\Lazy\LazyFactory;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\ReadonlyReport;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class LazyFactoryTest extends TestCase
@@ -19,7 +20,8 @@ final class LazyFactoryTest extends TestCase
         $this->factory = new LazyFactory();
     }
 
-    public function testLazyConstructDefersArgumentsAndConstructor(): void
+    #[Test]
+    public function lazyConstructDefersArgumentsAndConstructor(): void
     {
         $calls = 0;
         $logger = new FileLogger();
@@ -36,14 +38,16 @@ final class LazyFactoryTest extends TestCase
         self::assertFalse($this->factory->isLazy($report));
     }
 
-    public function testLazyConstructHandlesClassesWithoutConstructor(): void
+    #[Test]
+    public function lazyConstructHandlesClassesWithoutConstructor(): void
     {
         $service = $this->factory->lazyConstruct(SimpleService::class, static fn(): array => []);
 
         self::assertSame('simple', $service->name);
     }
 
-    public function testGhostKeepsIdentity(): void
+    #[Test]
+    public function ghostKeepsIdentity(): void
     {
         $ghost = $this->factory->ghost(SimpleService::class, static function (SimpleService $service): void {
             $service->name = 'initialised';
@@ -53,7 +57,8 @@ final class LazyFactoryTest extends TestCase
         self::assertSame('initialised', $ghost->name);
     }
 
-    public function testProxyDelegatesToTheFactoryResult(): void
+    #[Test]
+    public function proxyDelegatesToTheFactoryResult(): void
     {
         $proxy = $this->factory->proxy(SimpleService::class, static function (): SimpleService {
             $real = new SimpleService();

@@ -22,6 +22,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
 use KaririCode\DependencyInjection\Tests\Fixture\SingletonService;
 use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\TransientHandler;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ClassDiscoveryBridgeTest extends TestCase
@@ -35,7 +36,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         $this->bridge = new ClassDiscoveryBridge($this->container);
     }
 
-    public function testRegistersLifecycleTagsAndLaziness(): void
+    #[Test]
+    public function registersLifecycleTagsAndLaziness(): void
     {
         $this->bridge->registerFromClassNames([
             SingletonService::class,
@@ -55,7 +57,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         self::assertSame($this->container->get(SingletonService::class), $this->container->get(SingletonService::class));
     }
 
-    public function testCustomIdMakesTheClassNameAnAlias(): void
+    #[Test]
+    public function customIdMakesTheClassNameAnAlias(): void
     {
         $this->bridge->registerFromClassNames([CustomLogger::class]);
 
@@ -63,7 +66,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         self::assertSame($this->container->get('custom.logger'), $this->container->get(CustomLogger::class));
     }
 
-    public function testTypeIdDoesNotAliasTheConcreteClass(): void
+    #[Test]
+    public function typeIdDoesNotAliasTheConcreteClass(): void
     {
         $this->bridge->registerFromClassNames([InterfaceBoundLogger::class, CachingLogger::class]);
 
@@ -72,7 +76,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         self::assertInstanceOf(InterfaceBoundLogger::class, $this->container->get(InterfaceBoundLogger::class));
     }
 
-    public function testDecoratorOnlyClassesAreRegistered(): void
+    #[Test]
+    public function decoratorOnlyClassesAreRegistered(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->bridge->registerFromClassNames([TimestampLogger::class, CachingLogger::class]);
@@ -83,7 +88,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         self::assertInstanceOf(CachingLogger::class, $logger->inner);
     }
 
-    public function testAcceptsDuckTypedDiscoveryMetadata(): void
+    #[Test]
+    public function acceptsDuckTypedDiscoveryMetadata(): void
     {
         $this->bridge->registerFromMetadata([
             (object) ['name' => SingletonService::class],
@@ -97,7 +103,8 @@ final class ClassDiscoveryBridgeTest extends TestCase
         self::assertTrue($this->container->bindings->has(RequestContext::class));
     }
 
-    public function testRejectsInvalidAttributeCombinations(): void
+    #[Test]
+    public function rejectsInvalidAttributeCombinations(): void
     {
         $cases = [
             ConflictingLifecycleService::class => 3160,

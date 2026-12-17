@@ -20,6 +20,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithObjectDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContainerCompilerTest extends TestCase
@@ -31,7 +32,8 @@ final class ContainerCompilerTest extends TestCase
         $this->compiler = new ContainerCompiler();
     }
 
-    public function testOutputIsDeterministicAndParseable(): void
+    #[Test]
+    public function outputIsDeterministicAndParseable(): void
     {
         $code = $this->compiler->generate($this->configured()->freeze(), 'Services', 'App\\Compiled');
 
@@ -41,7 +43,8 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString('namespace App\\Compiled;', $code);
     }
 
-    public function testClassBindingsBecomeDirectInstantiation(): void
+    #[Test]
+    public function classBindingsBecomeDirectInstantiation(): void
     {
         $code = $this->compiler->generate($this->configured()->freeze());
 
@@ -49,7 +52,8 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString("\$c->singleton('" . LoggerInterface::class . "'", str_replace('\\\\', '\\', $code));
     }
 
-    public function testRuntimeOnlyDefinitionsAreListed(): void
+    #[Test]
+    public function runtimeOnlyDefinitionsAreListed(): void
     {
         $container = new Container();
         $container->singleton('clock', static fn(): SimpleService => new SimpleService());
@@ -62,7 +66,8 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString("=> ['" . str_replace('\\', '\\\\', LoggerInterface::class) . "']", $code);
     }
 
-    public function testArgumentsThatCannotBeExpressedFallBackToAutowiring(): void
+    #[Test]
+    public function argumentsThatCannotBeExpressedFallBackToAutowiring(): void
     {
         $container = new Container();
         $container->bind(ServiceWithObjectDefault::class);
@@ -75,7 +80,8 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class)', $code);
     }
 
-    public function testDefaultsKeepConstantsAndEnumCases(): void
+    #[Test]
+    public function defaultsKeepConstantsAndEnumCases(): void
     {
         $container = new Container();
         $container->bind(ConfiguredService::class);
@@ -88,7 +94,8 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString('\\PHP_INT_MAX', $code);
     }
 
-    public function testRejectsInvalidClassAndNamespaceNames(): void
+    #[Test]
+    public function rejectsInvalidClassAndNamespaceNames(): void
     {
         foreach ([['Bad-Name', 'App'], ['1Class', 'App'], ['Valid', 'Bad\\'], ['Valid', '\\Leading']] as [$class, $namespace]) {
             try {
@@ -100,7 +107,8 @@ final class ContainerCompilerTest extends TestCase
         }
     }
 
-    public function testCompileWritesAtomicallyIntoNewDirectories(): void
+    #[Test]
+    public function compileWritesAtomicallyIntoNewDirectories(): void
     {
         $directory = sys_get_temp_dir() . '/kariricode-di-' . bin2hex(random_bytes(6));
         $path = $directory . '/nested/CompiledServices.php';
@@ -128,24 +136,28 @@ final class ContainerCompilerTest extends TestCase
         return $container;
     }
 
-    public function testReservedWordClassNameIsCaughtByTheSyntaxCheck(): void
+    #[Test]
+    public function reservedWordClassNameIsCaughtByTheSyntaxCheck(): void
     {
         $container = new Container();
         $container->bind(SimpleService::class);
 
         $this->expectException(CompilationException::class);
         $this->expectExceptionCode(3133);
+        $this->expectExceptionMessage('Generated code failed the syntax check on line');
 
         $this->compiler->generate($container->freeze(), 'class');
     }
 
-    public function testParentPathThatIsAFileIsRejectedWithoutWarnings(): void
+    #[Test]
+    public function parentPathThatIsAFileIsRejectedWithoutWarnings(): void
     {
         $file = (string) tempnam(sys_get_temp_dir(), 'kdi');
 
         try {
             $this->expectException(CompilationException::class);
             $this->expectExceptionCode(3130);
+            $this->expectExceptionMessage('parent path exists and is not a directory');
 
             $this->compiler->compile(new Container()->freeze(), $file . '/Compiled.php');
         } finally {

@@ -37,7 +37,7 @@ use KaririCode\Exception\ErrorCode;
  *         $missing->errorCode;   // DiCode::ServiceNotFound (3110)
  *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4; kariricode/exception ErrorCode
+ * References: KaririCode Specification 4.8.1 §8.4; kariricode/exception ErrorCode
  * and CODE-BLOCKS.md; ADR-009.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md

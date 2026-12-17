@@ -6,6 +6,7 @@ namespace KaririCode\DependencyInjection\Tests\Unit\Core\Scope;
 
 use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
 use KaririCode\DependencyInjection\Exception\ScopeException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ScopeRegistryTest extends TestCase
@@ -17,7 +18,8 @@ final class ScopeRegistryTest extends TestCase
         $this->scopes = new ScopeRegistry();
     }
 
-    public function testLifecycle(): void
+    #[Test]
+    public function lifecycle(): void
     {
         $this->scopes->begin('request');
         $this->scopes->begin('tenant');
@@ -32,7 +34,8 @@ final class ScopeRegistryTest extends TestCase
         self::assertSame([], $this->scopes->activeScopes());
     }
 
-    public function testBeginTwiceAndEndInactiveAreRejected(): void
+    #[Test]
+    public function beginTwiceAndEndInactiveAreRejected(): void
     {
         $this->scopes->begin('request');
 
@@ -49,7 +52,8 @@ final class ScopeRegistryTest extends TestCase
         $this->scopes->end('job');
     }
 
-    public function testRememberCreatesOncePerScopeIncludingNull(): void
+    #[Test]
+    public function rememberCreatesOncePerScopeIncludingNull(): void
     {
         $this->scopes->begin('request');
         $calls = 0;
@@ -65,7 +69,8 @@ final class ScopeRegistryTest extends TestCase
         self::assertTrue($this->scopes->has('request', 'value'));
     }
 
-    public function testEndingAScopeReleasesItsInstances(): void
+    #[Test]
+    public function endingAScopeReleasesItsInstances(): void
     {
         $this->scopes->begin('request');
         $first = $this->scopes->remember('request', 'ctx', static fn(): \stdClass => new \stdClass());
@@ -76,7 +81,8 @@ final class ScopeRegistryTest extends TestCase
         self::assertNotSame($first, $this->scopes->remember('request', 'ctx', static fn(): \stdClass => new \stdClass()));
     }
 
-    public function testForgetDropsAnIdFromEveryScope(): void
+    #[Test]
+    public function forgetDropsAnIdFromEveryScope(): void
     {
         $this->scopes->begin('a');
         $this->scopes->begin('b');
@@ -89,7 +95,8 @@ final class ScopeRegistryTest extends TestCase
         self::assertFalse($this->scopes->has('b', 'svc'));
     }
 
-    public function testAccessToInactiveScopeIsRejected(): void
+    #[Test]
+    public function accessToInactiveScopeIsRejected(): void
     {
         $this->expectException(ScopeException::class);
         $this->expectExceptionCode(3120);
@@ -97,7 +104,8 @@ final class ScopeRegistryTest extends TestCase
         $this->scopes->remember('request', 'svc', static fn(): \stdClass => new \stdClass());
     }
 
-    public function testReadingFromAnInactiveScopeFails(): void
+    #[Test]
+    public function readingFromAnInactiveScopeFails(): void
     {
         $this->expectException(ScopeException::class);
         $this->expectExceptionCode(3120);

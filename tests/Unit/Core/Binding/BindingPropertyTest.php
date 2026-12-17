@@ -12,6 +12,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\AbstractService;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -35,7 +36,8 @@ final class BindingPropertyTest extends TestCase
     }
 
     #[DataProvider('seeds')]
-    public function testConstructionMatchesTheOracleAndInvariantsHold(int $seed): void
+    #[Test]
+    public function constructionMatchesTheOracleAndInvariantsHold(int $seed): void
     {
         $random = new Randomizer(new Mt19937($seed));
 

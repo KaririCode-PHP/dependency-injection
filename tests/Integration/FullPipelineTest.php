@@ -11,6 +11,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\Provider\ApplicationProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\Provider\InfrastructureProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,7 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class FullPipelineTest extends TestCase
 {
-    public function testApplicationLifecycle(): void
+    #[Test]
+    public function applicationLifecycle(): void
     {
         $container = new Container();
         $container->addProvider(new InfrastructureProvider());
