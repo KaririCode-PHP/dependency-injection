@@ -1,11 +1,11 @@
 # QD-V480-COMPLIANCE: kariricode/dependency-injection
 
 Quality record against KaririCode Specification 4.8.1 (§29.4), written from
-measured runs: a local run of the pull request at `554c3d8e0579db5a917495510704ed971263e479`
-(2026-12-17), on PHP 8.4.28 with KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
+measured runs: the CI run of `main` at `0253ce7d62bf0a0aa2888fcf5f6d20d4cb824155`
+(2026-12-17), [run 50165818362](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/50165818362), on PHP 8.4.29 with
+KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
 `a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b`) and the
-tools locked in `devkit.lock`; the CI run of `main` replaces it before
-the release.
+tools locked in `devkit.lock`. The component version is 5.1.0, released from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -19,7 +19,7 @@ the release.
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 220 methods within the §13 budgets of the Specification 4.8.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 51 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 48 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | dependency-injection 31,441,092 (opcache) and 19,736,373 (jit) instructions per steady pass, PHP 8.4.28, +0.00% of the baseline with `opcache.file_update_protection=0`; 5.0.0 counts the same on this lane (local run; ADR-010) | pass |
 | Unit tests | `composer test` | every suite passes; failOn* set | 522 tests, 5996 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 89%, mutation code coverage 98%, 95 escaped | pass |
