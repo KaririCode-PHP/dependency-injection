@@ -5,7 +5,7 @@ Report vulnerabilities privately, through GitHub's
 or to walmir.silva@kariricode.org, not in a public issue. Include the affected version, a description and, if possible,
 a reproduction.
 
-Supported version: the latest 4.x release.
+Supported version: the latest 5.x release.
 
 Security-relevant behaviour of this package:
 

@@ -110,7 +110,7 @@
             "error-code-range": "DI 3100–3169"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     },
     "minimum-stability": "stable",
