@@ -1,12 +1,12 @@
 # QD-V460-COMPLIANCE: kariricode/dependency-injection
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `eb8bcd9df9bd44c1a83bf03b814b0ec9b775ebed`
-(2026-12-12), [run 48995891882](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/48995891882), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `b05335caf62bd9a1faa417188acee1f6464db4cb`
+(2026-12-16), [run 49961025544](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49961025544), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
-tools locked in `devkit.lock`. The component version is the next release
-from this revision (4.x-dev).
+tools locked in `devkit.lock`. The component version is 5.0.0, released
+from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -16,23 +16,23 @@ from this revision (4.x-dev).
 
 | Check | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 104 files to fix | pass |
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 106 files to fix | pass |
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 197 methods within the §13 budgets of the Specification 4.6.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 44 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 45 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | within 1% of the baseline | dependency-injection/opcache: 30,105,068 instructions, PHP 8.4.28 | pass |
-| Unit tests | `composer test` | every suite passes; failOn* set | 463 tests, 5441 assertions | pass |
+| Unit tests | `composer test` | every suite passes; failOn* set | 466 tests, 5444 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 87%, mutation code coverage 98%, 109 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
-| Specification | `kcode spec:check` | 0 failed | passed (6 passed, 2 warning(s), 0 failed, 0 incomplete) | pass |
+| Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 7 examples: 0 passed, 0 failed, 7 illustrative not run. | pass |
 
 PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty. Complexity accepts 1 legacy breach(es) of the §13 budgets, listed in `tools/complexity-baseline.json` (§13.2). `psalm.xml` suppresses `MixedAssignment` (see the file).
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` ([run 48995891882](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/48995891882)).
+CI repeats every row above on each push to `main` ([run 49961025544](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49961025544)).
 The instruction counts are not part of CI: `composer perf-cachegrind`
 runs where Valgrind is installed, against the baseline in
 `tools/quality/devkit-instructions.json` (PHP 8.4.28, OPcache mode).
