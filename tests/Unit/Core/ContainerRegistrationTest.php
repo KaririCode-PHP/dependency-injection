@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Tests\Unit\Core;
 
-use KaririCode\DependencyInjection\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\BindingException;
-use KaririCode\DependencyInjection\Tests\Fixtures\AbstractService;
-use KaririCode\DependencyInjection\Tests\Fixtures\CachingLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\CustomLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\RedisCache;
-use KaririCode\DependencyInjection\Tests\Fixtures\RequestContext;
-use KaririCode\DependencyInjection\Tests\Fixtures\SimpleService;
+use KaririCode\DependencyInjection\Tests\Fixture\AbstractService;
+use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
+use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
+use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use PHPUnit\Framework\TestCase;
 
 final class ContainerRegistrationTest extends TestCase

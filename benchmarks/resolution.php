@@ -12,16 +12,16 @@ declare(strict_types=1);
  * machine-specific: compare the two modes on the same machine only.
  */
 
-use KaririCode\DependencyInjection\Compiler\CompiledDefinitions;
-use KaririCode\DependencyInjection\Compiler\ContainerCompiler;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
 use KaririCode\DependencyInjection\Core\Container;
-use KaririCode\DependencyInjection\Tests\Fixtures\CacheInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\HeavyService;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MailerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MemoryCache;
-use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\HeavyService;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -32,7 +32,7 @@ $configure = static function (Container $container): void {
     $container->bind(CacheInterface::class, MemoryCache::class);
     $container->bind(MailerInterface::class, SmtpMailer::class);
     $container->bind('eager.heavy', HeavyService::class);
-    $container->lazy('lazy.heavy', HeavyService::class, KaririCode\DependencyInjection\Binding\Scope::Transient);
+    $container->lazy('lazy.heavy', HeavyService::class, KaririCode\DependencyInjection\Core\Binding\Scope::Transient);
 };
 
 $runtime = new Container();

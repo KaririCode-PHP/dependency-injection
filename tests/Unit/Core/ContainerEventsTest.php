@@ -9,13 +9,13 @@ use KaririCode\DependencyInjection\Event\ResolutionFailed;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
-use KaririCode\DependencyInjection\Tests\Fixtures\CacheInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MemoryCache;
-use KaririCode\DependencyInjection\Tests\Fixtures\NotificationService;
-use KaririCode\DependencyInjection\Tests\Fixtures\RecordingDispatcher;
-use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\NotificationService;
+use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\DependencyInjection\Tests\Integration;
 
 use KaririCode\DependencyInjection\Core\Container;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MailerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\Provider\ApplicationProvider;
-use KaririCode\DependencyInjection\Tests\Fixtures\Provider\InfrastructureProvider;
-use KaririCode\DependencyInjection\Tests\Fixtures\SimpleService;
-use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\Provider\ApplicationProvider;
+use KaririCode\DependencyInjection\Tests\Fixture\Provider\InfrastructureProvider;
+use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use PHPUnit\Framework\TestCase;
 
 /**

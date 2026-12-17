@@ -4,24 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Tests\Unit\Integration;
 
-use KaririCode\DependencyInjection\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\AttributeException;
 use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
-use KaririCode\DependencyInjection\Tests\Fixtures\AuthMiddleware;
-use KaririCode\DependencyInjection\Tests\Fixtures\CachingLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\ConflictingLifecycleService;
-use KaririCode\DependencyInjection\Tests\Fixtures\CorsMiddleware;
-use KaririCode\DependencyInjection\Tests\Fixtures\CustomLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\HeavyService;
-use KaririCode\DependencyInjection\Tests\Fixtures\InterfaceBoundLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\OrphanLazyService;
-use KaririCode\DependencyInjection\Tests\Fixtures\RequestContext;
-use KaririCode\DependencyInjection\Tests\Fixtures\SingletonService;
-use KaririCode\DependencyInjection\Tests\Fixtures\TimestampLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\TransientHandler;
+use KaririCode\DependencyInjection\Tests\Fixture\AuthMiddleware;
+use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\ConflictingLifecycleService;
+use KaririCode\DependencyInjection\Tests\Fixture\CorsMiddleware;
+use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\HeavyService;
+use KaririCode\DependencyInjection\Tests\Fixture\InterfaceBoundLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\OrphanLazyService;
+use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
+use KaririCode\DependencyInjection\Tests\Fixture\SingletonService;
+use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\TransientHandler;
 use PHPUnit\Framework\TestCase;
 
 final class ClassDiscoveryBridgeTest extends TestCase
