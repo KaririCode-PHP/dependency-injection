@@ -15,7 +15,7 @@ $finder = PhpCsFixer\Finder::create()
 return new PhpCsFixer\Config()
     ->setRiskyAllowed(true)
     ->setRules([
-        '@PER-CS3.0' => true,
+        '@PER-CS3x0' => true,
         '@PER-CS3.0:risky' => true,
         '@PHP8x4Migration' => true,
         'declare_strict_types' => true,

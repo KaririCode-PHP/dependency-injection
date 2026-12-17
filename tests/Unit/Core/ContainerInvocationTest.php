@@ -21,6 +21,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\PrivateConstructorService;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithDefaults;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContainerInvocationTest extends TestCase
@@ -33,7 +34,8 @@ final class ContainerInvocationTest extends TestCase
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
     }
 
-    public function testMakeBuildsANewInstanceWithOverrides(): void
+    #[Test]
+    public function makeBuildsANewInstanceWithOverrides(): void
     {
         $this->container->singleton(ServiceWithDefaults::class);
         $cached = Resolve::typed($this->container, ServiceWithDefaults::class);
@@ -46,7 +48,8 @@ final class ContainerInvocationTest extends TestCase
         self::assertSame(3, $cached->retries);
     }
 
-    public function testMakeFollowsAliasesAndAppliesDecorators(): void
+    #[Test]
+    public function makeFollowsAliasesAndAppliesDecorators(): void
     {
         $this->container->bind(CacheInterface::class, MemoryCache::class);
         $this->container->bind(MailerInterface::class, SmtpMailer::class);
@@ -57,17 +60,20 @@ final class ContainerInvocationTest extends TestCase
         self::assertInstanceOf(CachingLogger::class, $this->container->make(FileLogger::class));
     }
 
-    public function testMakeRejectsFactoryBindings(): void
+    #[Test]
+    public function makeRejectsFactoryBindings(): void
     {
         $this->container->bind('factory', static fn(): FileLogger => new FileLogger());
 
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('make() needs a class binding');
 
         $this->container->make('factory');
     }
 
-    public function testCallResolvesServicesDefaultsAndOverrides(): void
+    #[Test]
+    public function callResolvesServicesDefaultsAndOverrides(): void
     {
         $result = $this->container->call(
             static fn(LoggerInterface $logger, string $message, string $suffix = '!'): string => $logger::class . ':' . $message . $suffix,
@@ -77,7 +83,8 @@ final class ContainerInvocationTest extends TestCase
         self::assertSame(FileLogger::class . ':hi!', $result);
     }
 
-    public function testCallHonoursInjectAttribute(): void
+    #[Test]
+    public function callHonoursInjectAttribute(): void
     {
         $this->container->instance('app.name', 'KaririCode');
 
@@ -86,7 +93,8 @@ final class ContainerInvocationTest extends TestCase
         ));
     }
 
-    public function testCallSpreadsVariadicOverrides(): void
+    #[Test]
+    public function callSpreadsVariadicOverrides(): void
     {
         self::assertSame('a,b', $this->container->call(
             static fn(string ...$parts): string => implode(',', $parts),
@@ -94,7 +102,8 @@ final class ContainerInvocationTest extends TestCase
         ));
     }
 
-    public function testCallAcceptsEveryCallableForm(): void
+    #[Test]
+    public function callAcceptsEveryCallableForm(): void
     {
         $logger = new FileLogger();
         $this->container->call($logger->log(...), ['message' => 'from array callable']);
@@ -106,7 +115,8 @@ final class ContainerInvocationTest extends TestCase
         );
     }
 
-    public function testMakeDetectsAliasCycles(): void
+    #[Test]
+    public function makeDetectsAliasCycles(): void
     {
         $this->container->bind('first', 'second');
         $this->container->bind('second', 'first');
@@ -117,19 +127,22 @@ final class ContainerInvocationTest extends TestCase
         $this->container->make('first');
     }
 
-    public function testCallUsesTheClosureScopeForContextualBindings(): void
+    #[Test]
+    public function callUsesTheClosureScopeForContextualBindings(): void
     {
         $this->container->when(self::class)->needs(LoggerInterface::class)->give(CustomLogger::class);
 
         self::assertInstanceOf(CustomLogger::class, $this->container->call(static fn(LoggerInterface $logger): LoggerInterface => $logger));
     }
 
-    public function testCallAcceptsFunctionsWithoutAClassScope(): void
+    #[Test]
+    public function callAcceptsFunctionsWithoutAClassScope(): void
     {
         self::assertSame('abab', $this->container->call('str_repeat', ['string' => 'ab', 'times' => 2]));
     }
 
-    public function testMakeRejectsUnknownAndAbstractTargets(): void
+    #[Test]
+    public function makeRejectsUnknownAndAbstractTargets(): void
     {
         foreach (['unknown.service' => 3110, AbstractService::class => 3114] as $id => $code) {
             try {

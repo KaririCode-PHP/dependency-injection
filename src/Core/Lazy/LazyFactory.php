@@ -116,7 +116,7 @@ final class LazyFactory
      */
     private function reflect(string $class): \ReflectionClass
     {
-        /** @var \ReflectionClass<T> */
+        /** @var \ReflectionClass<T> the cache holds ReflectionClass<object>; the analysers cannot tie an entry to the class-string it was stored under (E-077) */
         return $this->reflectors[$class] ??= new \ReflectionClass($class);
     }
 }

@@ -233,7 +233,7 @@ final class Container implements BindableContainer, ContainerInterface
         $reflector = class_exists($target) ? new \ReflectionClass($target) : null;
 
         if (! $reflector instanceof \ReflectionClass || ! $reflector->isInstantiable() || $reflector->isInternal()) {
-            throw BindingException::invalidConcrete($abstract, 'lazy bindings require an instantiable user-defined class');
+            throw BindingException::lazyNeedsUserClass($abstract);
         }
 
         $this->register(new Binding(id: $abstract, concrete: $target, scope: $scope, scopeName: Scope::Scoped === $scope ? $scopeName : null, lazy: true));
@@ -272,7 +272,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** Adds tags to a bound service; existing tags are kept. */
     public function tag(string $id, string ...$tags): void
     {
-        $binding = $this->bindings->find($id) ?? throw BindingException::notBound($id, 'tag');
+        $binding = $this->bindings->find($id) ?? throw BindingException::tagWithoutBinding($id);
 
         $this->bindings->replace($binding->withTags(...$binding->tags, ...array_values($tags)));
     }
@@ -464,7 +464,7 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if ($this->isAutowirable($id)) {
-            /** @var class-string $id */
+            /** @var class-string $id isAutowirable() checks class_exists(); the analysers do not carry a narrowing out of a method that does more than check a type (E-077) */
             return $this->applyDecorators($id, $this->buildInstance($id));
         }
 
@@ -505,7 +505,7 @@ final class Container implements BindableContainer, ContainerInterface
             return $this->resolve($concrete);
         }
 
-        /** @var class-string $concrete ConcreteKind::ClassName is validated at construction */
+        /** @var class-string $concrete the analysers cannot tie the kind of a binding to the type of its concrete; Binding validates a ClassName at construction (E-077) */
         return $binding->lazy ? $this->buildLazy($concrete) : $this->buildInstance($concrete);
     }
 
@@ -529,7 +529,7 @@ final class Container implements BindableContainer, ContainerInterface
         $this->resolver->beginResolving($class);
 
         try {
-            /** @psalm-suppress MixedMethodCall building arbitrary classes is the container's job */
+            /** @psalm-suppress MixedMethodCall Psalm cannot type the constructor of a class known only as a class-string; building any class is the container's job (E-077) */
             return new $class(...$this->resolver->resolveParameters(class: $class, container: $this, overrides: $overrides));
         } finally {
             $this->resolver->endResolving($class);
@@ -612,7 +612,7 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if (! \is_callable($concrete)) {
-            throw BindingException::invalidConcrete($abstract, "'{$concrete}' is not a callable static method");
+            throw BindingException::notAStaticFactory($abstract, $concrete);
         }
 
         return $concrete(...);
@@ -626,7 +626,7 @@ final class Container implements BindableContainer, ContainerInterface
 
         throw class_exists($abstract) || interface_exists($abstract)
             ? BindingException::interfaceWithoutConcrete($abstract)
-            : BindingException::invalidConcrete($abstract, 'an id without concrete must be an instantiable class');
+            : BindingException::idNotInstantiable($abstract);
     }
 
     /** @return class-string */
@@ -639,7 +639,7 @@ final class Container implements BindableContainer, ContainerInterface
             $concrete = $binding->concrete;
 
             if (! \is_string($concrete)) {
-                throw BindingException::invalidConcrete($id, 'make() needs a class binding; factories and instances take no constructor overrides');
+                throw BindingException::overridesNeedAClassBinding($id);
             }
 
             if (ConcreteKind::ClassName === $binding->kind && class_exists($concrete)) {

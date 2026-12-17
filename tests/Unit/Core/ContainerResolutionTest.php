@@ -24,6 +24,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Fixture\VariadicHandler;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
@@ -40,14 +41,16 @@ final class ContainerResolutionTest extends TestCase
 
     // ── PSR-11 ───────────────────────────────────────────────────────────
 
-    public function testSelfRegistersUnderBothIds(): void
+    #[Test]
+    public function selfRegistersUnderBothIds(): void
     {
         self::assertInstanceOf(ContainerInterface::class, $this->container);
         self::assertSame($this->container, $this->container->get(Container::class));
         self::assertSame($this->container, $this->container->get(ContainerInterface::class));
     }
 
-    public function testHasCoversEverySource(): void
+    #[Test]
+    public function hasCoversEverySource(): void
     {
         $this->container->bind(LoggerInterface::class, FileLogger::class);
         $this->container->instance('nullable.parameter', null);
@@ -59,7 +62,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertTrue($this->container->has(SimpleService::class));
     }
 
-    public function testHasIsFalseForWhatGetCannotFind(): void
+    #[Test]
+    public function hasIsFalseForWhatGetCannotFind(): void
     {
         self::assertFalse($this->container->has('unknown.id'));
         self::assertFalse($this->container->has(MailerInterface::class));
@@ -67,7 +71,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertFalse($this->container->has(PrivateConstructorService::class));
     }
 
-    public function testUnknownIdThrowsNotFound(): void
+    #[Test]
+    public function unknownIdThrowsNotFound(): void
     {
         try {
             $this->container->get('unknown.id');
@@ -79,7 +84,8 @@ final class ContainerResolutionTest extends TestCase
         }
     }
 
-    public function testNonInstantiableClassThrowsNotFound(): void
+    #[Test]
+    public function nonInstantiableClassThrowsNotFound(): void
     {
         $this->expectException(NotFoundException::class);
         $this->expectExceptionCode(3114);
@@ -87,7 +93,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get(AbstractService::class);
     }
 
-    public function testMissingDependencyIsNotReportedAsNotFound(): void
+    #[Test]
+    public function missingDependencyIsNotReportedAsNotFound(): void
     {
         try {
             $this->container->get(NotificationService::class);
@@ -101,14 +108,16 @@ final class ContainerResolutionTest extends TestCase
 
     // ── Scopes and concretes ─────────────────────────────────────────────
 
-    public function testTransientBuildsEveryTime(): void
+    #[Test]
+    public function transientBuildsEveryTime(): void
     {
         $this->container->bind(SimpleService::class);
 
         self::assertNotSame($this->container->get(SimpleService::class), $this->container->get(SimpleService::class));
     }
 
-    public function testSingletonIsSharedAndVisibleInDiagnostics(): void
+    #[Test]
+    public function singletonIsSharedAndVisibleInDiagnostics(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
 
@@ -118,7 +127,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame($logger, $this->container->singletons[LoggerInterface::class]);
     }
 
-    public function testFactoryReceivesTheContainer(): void
+    #[Test]
+    public function factoryReceivesTheContainer(): void
     {
         $this->container->singleton(LoggerInterface::class, static fn(Container $c): FileLogger => new FileLogger());
         $this->container->bind('with.container', static fn(Container $c): Container => $c);
@@ -127,7 +137,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame($this->container, $this->container->get('with.container'));
     }
 
-    public function testAliasSharesTheTargetSingleton(): void
+    #[Test]
+    public function aliasSharesTheTargetSingleton(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->bind('logger', LoggerInterface::class);
@@ -135,7 +146,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame($this->container->get(LoggerInterface::class), $this->container->get('logger'));
     }
 
-    public function testInstanceWinsOverBindingsAndCachedSingletons(): void
+    #[Test]
+    public function instanceWinsOverBindingsAndCachedSingletons(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->get(LoggerInterface::class);
@@ -146,7 +158,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame($override, $this->container->get(LoggerInterface::class));
     }
 
-    public function testParametersIncludingNull(): void
+    #[Test]
+    public function parametersIncludingNull(): void
     {
         $this->container->instance('app.name', 'KaririCode');
         $this->container->instance('app.optional', null);
@@ -157,7 +170,8 @@ final class ContainerResolutionTest extends TestCase
 
     // ── Auto-wiring ──────────────────────────────────────────────────────
 
-    public function testAutowiresConstructorDependencies(): void
+    #[Test]
+    public function autowiresConstructorDependencies(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->bind(CacheInterface::class, MemoryCache::class);
@@ -168,7 +182,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertInstanceOf(MemoryCache::class, $mailer->cache);
     }
 
-    public function testDefaultsAndNullablesFillUnresolvableParameters(): void
+    #[Test]
+    public function defaultsAndNullablesFillUnresolvableParameters(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
 
@@ -178,7 +193,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertNull($service->cache);
     }
 
-    public function testInjectAttributeSelectsTheServiceId(): void
+    #[Test]
+    public function injectAttributeSelectsTheServiceId(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->bind(CacheInterface::class, MemoryCache::class);
@@ -190,12 +206,14 @@ final class ContainerResolutionTest extends TestCase
         self::assertInstanceOf(MemoryCache::class, $service->cache);
     }
 
-    public function testVariadicReceivesNothingWithoutOverride(): void
+    #[Test]
+    public function variadicReceivesNothingWithoutOverride(): void
     {
         self::assertSame([], Resolve::typed($this->container, VariadicHandler::class)->loggers);
     }
 
-    public function testUnresolvableScalarThrows3111(): void
+    #[Test]
+    public function unresolvableScalarThrows3111(): void
     {
         $service = new class ('value') {
             public function __construct(public string $value) {}
@@ -209,7 +227,8 @@ final class ContainerResolutionTest extends TestCase
 
     // ── Errors and cycles ────────────────────────────────────────────────
 
-    public function testFactoryFailureIsWrapped(): void
+    #[Test]
+    public function factoryFailureIsWrapped(): void
     {
         $this->container->bind('broken', static fn(): never => throw new \RuntimeException('boom'));
 
@@ -222,7 +241,8 @@ final class ContainerResolutionTest extends TestCase
         }
     }
 
-    public function testMissingServiceInsideFactoryIsAContainerError(): void
+    #[Test]
+    public function missingServiceInsideFactoryIsAContainerError(): void
     {
         $this->container->bind('needs.missing', static fn(Container $c): mixed => $c->get('missing'));
 
@@ -232,7 +252,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get('needs.missing');
     }
 
-    public function testAFailedResolutionReleasesTheCycleGuard(): void
+    #[Test]
+    public function aFailedResolutionReleasesTheCycleGuard(): void
     {
         $this->container->bind('flaky', static fn(): never => throw new \RuntimeException('down'));
 
@@ -247,7 +268,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertInstanceOf(SimpleService::class, $this->container->get('flaky'));
     }
 
-    public function testScalarResultsBypassDecorators(): void
+    #[Test]
+    public function scalarResultsBypassDecorators(): void
     {
         $this->container->bind('answer', static fn(): int => 42);
         $this->container->decorate('answer', \KaririCode\DependencyInjection\Tests\Fixture\CachingLogger::class);
@@ -255,7 +277,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame(42, $this->container->get('answer'));
     }
 
-    public function testDetectsCyclesThroughAutowiring(): void
+    #[Test]
+    public function detectsCyclesThroughAutowiring(): void
     {
         $this->expectException(CircularDependencyException::class);
         $this->expectExceptionCode(3150);
@@ -264,7 +287,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get(ServiceA::class);
     }
 
-    public function testDetectsCyclesThroughFactories(): void
+    #[Test]
+    public function detectsCyclesThroughFactories(): void
     {
         $this->container->singleton('a', static fn(Container $c): mixed => $c->get('b'));
         $this->container->singleton('b', static fn(Container $c): mixed => $c->get('a'));
@@ -275,7 +299,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get('a');
     }
 
-    public function testDetectsCyclesThroughAliases(): void
+    #[Test]
+    public function detectsCyclesThroughAliases(): void
     {
         $this->container->bind('x', 'y');
         $this->container->bind('y', 'x');
@@ -285,7 +310,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get('x');
     }
 
-    public function testTaggedResolvesEveryTaggedService(): void
+    #[Test]
+    public function taggedResolvesEveryTaggedService(): void
     {
         $this->container->singleton('first', FileLogger::class);
         $this->container->singleton('second', SimpleService::class);
@@ -299,7 +325,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame([], $this->container->tagged('empty'));
     }
 
-    public function testPrebuiltObjectsAreReturnedAsIs(): void
+    #[Test]
+    public function prebuiltObjectsAreReturnedAsIs(): void
     {
         $viaInstance = new SimpleService();
         $viaBinding = new SimpleService();
@@ -310,7 +337,8 @@ final class ContainerResolutionTest extends TestCase
         self::assertSame($viaBinding, $this->container->get('registered'));
     }
 
-    public function testUnexpectedConstructorFailureIsWrappedWithItsCause(): void
+    #[Test]
+    public function unexpectedConstructorFailureIsWrappedWithItsCause(): void
     {
         try {
             $this->container->get(ExplodingService::class);
@@ -321,7 +349,8 @@ final class ContainerResolutionTest extends TestCase
         }
     }
 
-    public function testAliasCyclesAreDetected(): void
+    #[Test]
+    public function aliasCyclesAreDetected(): void
     {
         $this->container->bind('first', 'second');
         $this->container->bind('second', 'first');
@@ -331,7 +360,8 @@ final class ContainerResolutionTest extends TestCase
         $this->container->get('first');
     }
 
-    public function testMissingRuntimeBindingsIsEmptyWithoutCompiledDefinitions(): void
+    #[Test]
+    public function missingRuntimeBindingsIsEmptyWithoutCompiledDefinitions(): void
     {
         self::assertSame([], $this->container->missingRuntimeBindings());
     }

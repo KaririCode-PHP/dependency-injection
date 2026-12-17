@@ -6,6 +6,7 @@ namespace KaririCode\DependencyInjection\Tests\Conformance;
 
 use KaririCode\DependencyInjection\Exception\DiCode;
 use KaririCode\Exception\ErrorCodeTable;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,7 +17,8 @@ final class CodeBlockRegistryTest extends TestCase
 {
     private const string REGISTRY = __DIR__ . '/../../vendor/kariricode/exception/CODE-BLOCKS.md';
 
-    public function testDiCodeIsAValidCodeTable(): void
+    #[Test]
+    public function diCodeIsAValidCodeTable(): void
     {
         $table = new ErrorCodeTable(DiCode::class);
 
@@ -24,7 +26,8 @@ final class CodeBlockRegistryTest extends TestCase
         self::assertSame([3100, 3169], [$table->block->first, $table->block->last]);
     }
 
-    public function testTheRegistryGivesThisPackageItsBlockAndPrefix(): void
+    #[Test]
+    public function theRegistryGivesThisPackageItsBlockAndPrefix(): void
     {
         $rows = array_values(array_filter(
             file(self::REGISTRY, FILE_IGNORE_NEW_LINES) ?: [],
@@ -35,7 +38,8 @@ final class CodeBlockRegistryTest extends TestCase
         self::assertMatchesRegularExpression('/\A\| 3100–3169 \| DI \| kariricode\/dependency-injection \| (released|claimed) \|/u', $rows[0]);
     }
 
-    public function testCodesFollowTheDocumentedLayout(): void
+    #[Test]
+    public function codesFollowTheDocumentedLayout(): void
     {
         $ranges = [
             'registration' => [3100, 3109],

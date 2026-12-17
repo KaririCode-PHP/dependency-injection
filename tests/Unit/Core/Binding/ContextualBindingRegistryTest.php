@@ -10,11 +10,13 @@ use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContextualBindingRegistryTest extends TestCase
 {
-    public function testStoresPairsPerConsumer(): void
+    #[Test]
+    public function storesPairsPerConsumer(): void
     {
         $registry = new ContextualBindingRegistry();
         new ContextualBindingBuilder($registry)->when(RedisCache::class)->needs(LoggerInterface::class)->give(CustomLogger::class);
@@ -25,7 +27,8 @@ final class ContextualBindingRegistryTest extends TestCase
         self::assertSame([RedisCache::class => [LoggerInterface::class => CustomLogger::class]], $registry->all());
     }
 
-    public function testIncompleteChainIsRejected(): void
+    #[Test]
+    public function incompleteChainIsRejected(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3104);
@@ -33,7 +36,8 @@ final class ContextualBindingRegistryTest extends TestCase
         new ContextualBindingBuilder(new ContextualBindingRegistry())->needs(LoggerInterface::class)->give(CustomLogger::class);
     }
 
-    public function testFreezeBlocksWrites(): void
+    #[Test]
+    public function freezeBlocksWrites(): void
     {
         $registry = new ContextualBindingRegistry();
         $registry->freeze();
@@ -41,6 +45,7 @@ final class ContextualBindingRegistryTest extends TestCase
         self::assertTrue($registry->isFrozen());
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3102);
+        $this->expectExceptionMessage(\sprintf("Cannot register '%s → %s': the container is frozen.", RedisCache::class, LoggerInterface::class));
 
         $registry->set(RedisCache::class, LoggerInterface::class, CustomLogger::class);
     }

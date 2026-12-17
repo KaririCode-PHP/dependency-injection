@@ -34,6 +34,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Fixture\VariadicHandler;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -60,7 +61,8 @@ final class CompiledContainerTest extends TestCase
         }
     }
 
-    public function testSharedTransientAndAliasSemantics(): void
+    #[Test]
+    public function sharedTransientAndAliasSemantics(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->singleton(LoggerInterface::class, FileLogger::class);
@@ -81,7 +83,8 @@ final class CompiledContainerTest extends TestCase
         self::assertSame([], $container->bindings->all());
     }
 
-    public function testScopedLazyDecoratedAndTaggedServices(): void
+    #[Test]
+    public function scopedLazyDecoratedAndTaggedServices(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->singleton(LoggerInterface::class, FileLogger::class);
@@ -109,7 +112,8 @@ final class CompiledContainerTest extends TestCase
         self::assertSame([AuthMiddleware::class, CorsMiddleware::class], $middleware);
     }
 
-    public function testInjectContextualAndDefaultsAreCompiled(): void
+    #[Test]
+    public function injectContextualAndDefaultsAreCompiled(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->singleton(LoggerInterface::class, FileLogger::class);
@@ -134,7 +138,8 @@ final class CompiledContainerTest extends TestCase
         self::assertInstanceOf(SimpleService::class, Resolve::typed($container, ServiceWithObjectDefault::class)->service);
     }
 
-    public function testRuntimeOnlyDefinitionsMustBeRegisteredAgain(): void
+    #[Test]
+    public function runtimeOnlyDefinitionsMustBeRegisteredAgain(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->singleton('clock', static fn(): SimpleService => new SimpleService());
@@ -156,7 +161,8 @@ final class CompiledContainerTest extends TestCase
         self::assertSame(['prebuilt'], $container->missingRuntimeBindings());
     }
 
-    public function testCyclesInCompiledCodeAreDetected(): void
+    #[Test]
+    public function cyclesInCompiledCodeAreDetected(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->bind(ServiceA::class);
@@ -168,7 +174,8 @@ final class CompiledContainerTest extends TestCase
         $container->get(ServiceA::class);
     }
 
-    public function testInstanceOverridesCompiledDefinitions(): void
+    #[Test]
+    public function instanceOverridesCompiledDefinitions(): void
     {
         $container = $this->compiled(static fn(Container $c) => $c->singleton(LoggerInterface::class, FileLogger::class));
         $override = new CustomLogger();
@@ -177,7 +184,8 @@ final class CompiledContainerTest extends TestCase
         self::assertSame($override, $container->get(LoggerInterface::class));
     }
 
-    public function testIdsWithSpecialCharactersSurviveCompilation(): void
+    #[Test]
+    public function idsWithSpecialCharactersSurviveCompilation(): void
     {
         $id = "we'ird\\id \"quoted\"";
         $container = $this->compiled(static fn(Container $c) => $c->singleton($id, SimpleService::class));
@@ -185,7 +193,8 @@ final class CompiledContainerTest extends TestCase
         self::assertInstanceOf(SimpleService::class, $container->get($id));
     }
 
-    public function testCompiledAndRuntimeContainersResolveTheSameGraph(): void
+    #[Test]
+    public function compiledAndRuntimeContainersResolveTheSameGraph(): void
     {
         $configure = static function (Container $c): void {
             $c->singleton(LoggerInterface::class, FileLogger::class);
@@ -226,7 +235,8 @@ final class CompiledContainerTest extends TestCase
         return Container::fromCompiled($definitions);
     }
 
-    public function testNullableVariadicAndUnboundConcreteDependenciesCompileToDirectCalls(): void
+    #[Test]
+    public function nullableVariadicAndUnboundConcreteDependenciesCompileToDirectCalls(): void
     {
         $container = $this->compiled(static function (Container $c): void {
             $c->bind(LoggerInterface::class, FileLogger::class);
@@ -245,7 +255,8 @@ final class CompiledContainerTest extends TestCase
         self::assertInstanceOf(SimpleService::class, $service->simple);
     }
 
-    public function testEnumListDefaultsAreExportedFaithfully(): void
+    #[Test]
+    public function enumListDefaultsAreExportedFaithfully(): void
     {
         $container = $this->compiled(static fn(Container $c) => $c->bind(ConfiguredService::class));
 

@@ -15,6 +15,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
 use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\StaticFactory;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
@@ -31,14 +32,16 @@ final class ContainerContractTest extends TestCase
         $this->container = new Container();
     }
 
-    public function testImplementsTheContractAndPsr11AndRegistersItself(): void
+    #[Test]
+    public function implementsTheContractAndPsr11AndRegistersItself(): void
     {
         self::assertInstanceOf(BindableContainer::class, $this->container);
         self::assertInstanceOf(ContainerInterface::class, $this->container);
         self::assertSame($this->container, $this->container->get(BindableContainer::class));
     }
 
-    public function testProviderStyleBindingsWithTheContractParameterNames(): void
+    #[Test]
+    public function providerStyleBindingsWithTheContractParameterNames(): void
     {
         $provider = static function (BindableContainer $container): void {
             $container->bind(abstract: LoggerInterface::class, concrete: FileLogger::class, singleton: true);
@@ -52,14 +55,16 @@ final class ContainerContractTest extends TestCase
         self::assertSame(600, $this->container->get('rate_limits.api'));
     }
 
-    public function testNullConcreteBuildsTheAbstractItself(): void
+    #[Test]
+    public function nullConcreteBuildsTheAbstractItself(): void
     {
         $this->container->bind(SimpleService::class, null, singleton: true);
 
         self::assertInstanceOf(SimpleService::class, $this->container->get(SimpleService::class));
     }
 
-    public function testInstanceAcceptsAnyValueIncludingNull(): void
+    #[Test]
+    public function instanceAcceptsAnyValueIncludingNull(): void
     {
         $this->container->instance('feature.flag', null);
         $this->container->instance('limits', ['rps' => 10]);
@@ -69,7 +74,8 @@ final class ContainerContractTest extends TestCase
         self::assertSame(['rps' => 10], $this->container->get('limits'));
     }
 
-    public function testInstanceReplacesCachedSingletonsAndScopedInstances(): void
+    #[Test]
+    public function instanceReplacesCachedSingletonsAndScopedInstances(): void
     {
         $this->container->bind(LoggerInterface::class, FileLogger::class, singleton: true);
         $this->container->scoped(RequestContext::class);
@@ -87,7 +93,8 @@ final class ContainerContractTest extends TestCase
         self::assertFalse($this->container->scopes->has('request', RequestContext::class));
     }
 
-    public function testEveryCallableFormIsAFactoryReceivingTheContainer(): void
+    #[Test]
+    public function everyCallableFormIsAFactoryReceivingTheContainer(): void
     {
         $factory = new StaticFactory();
         $this->container->bind('from.static', StaticFactory::class . '::logger');
@@ -101,7 +108,8 @@ final class ContainerContractTest extends TestCase
         self::assertInstanceOf(SimpleService::class, $this->container->get('from.invokable'));
     }
 
-    public function testAPlainStringIsAnAliasEvenWhenAFunctionHasThatName(): void
+    #[Test]
+    public function aPlainStringIsAnAliasEvenWhenAFunctionHasThatName(): void
     {
         $this->container->instance('strtoupper', 'value of the strtoupper id');
         $this->container->bind('upper', 'strtoupper');
@@ -109,15 +117,18 @@ final class ContainerContractTest extends TestCase
         self::assertSame('value of the strtoupper id', $this->container->get('upper'));
     }
 
-    public function testANonCallableStaticMethodStringIsRejected(): void
+    #[Test]
+    public function aNonCallableStaticMethodStringIsRejected(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3101);
+        $this->expectExceptionMessage('is not a callable static method');
 
         $this->container->bind('broken', StaticFactory::class . '::missing');
     }
 
-    public function testUnknownIdIsNotFoundThroughTheContract(): void
+    #[Test]
+    public function unknownIdIsNotFoundThroughTheContract(): void
     {
         $container = $this->container;
 

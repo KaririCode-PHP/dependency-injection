@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 PSR-11 container with auto-wiring, contextual bindings, decorators, scopes, lazy ghosts and compiled definitions.
 
@@ -176,7 +177,7 @@ new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class,
 
 ## Errors
 
-Every exception implements `Psr\Container\ContainerExceptionInterface`, `DependencyInjectionException` and one family of kariricode/contract, through the kariricode/exception base of that family. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` (ADR-009).
+Every exception implements `Psr\Container\ContainerExceptionInterface`, `DependencyInjectionException` and one family of kariricode/contract, through the kariricode/exception base of that family. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` (ADR-009). Each named constructor states one rule and sets typed data — `$serviceId`, `$concrete`, `$decorator`, `$scope`, `$consumer`, `$path`, `$generatedLine`, `$chain` — that a handler reads instead of the message; the rules of each code are in [SPEC-001 §6](docs/spec/SPEC-001-dependency-injection.md) (ADR-010).
 
 | Exception | Codes | Family | When |
 |---|---|---|---|
@@ -190,11 +191,11 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | DI 3100–3169 |
@@ -204,19 +205,22 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 36 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). The 1 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 36 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-| Gate | Result (local, PHP 8.4.28, 2026-11-27) |
-|---|---|
-| PHPStan level max · Psalm level 1 · PER-CS | 0 errors · 0 errors · 0 files to fix |
-| Complexity (§13) | 197 methods; one accepted breach (ADR-008) |
-| Tests | 162 tests, 4,059 assertions (unit, integration) |
-| Conformance (§29.2) | 264 checks, 1,198 assertions |
-| Mutation testing | MSI 86.4 % (892 mutants: 771 detected, 109 escaped, 12 not covered) |
+| Gate (Spec 4.8.1 §29.1) | Command | Budget |
+|---|---|---|
+| Tests (unit, integration, conformance) | `composer test` | all pass |
+| Static analysis | `composer phpstan` · `composer psalm` | level max · level 1 |
+| Coding standard | `composer cs-check` | PER-CS 3.0 |
+| Complexity | `composer complexity` | §13 budgets; one accepted breach (ADR-008) |
+| Mutation testing | `composer mutation` | MSI ≥ 80 |
+| Security | `composer security` | audit of the runtime and toolchain locks, secret scan |
+| Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) |
+| Instruction counts | `composer perf-cachegrind` | each lane within 1% of its baseline (§13.4; ADR-010) |
 
-Status: PASS in CI — see [QD-V433](docs/quality/QD-V433-COMPLIANCE.md).
+CI also runs `kcode spec:check` and `kcode docs:examples:run`, the checks of §29.1 that have no Composer script here; `composer perf-cachegrind` needs Valgrind, which CI does not install. The measured results of 5.1.0 are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 ```bash
 composer install     # the runtime, from composer.lock
@@ -240,6 +244,7 @@ composer bench
 | [ADR-007](docs/adr/ADR-007-quality-gates-and-supply-chain.md) | Gates and supply chain |
 | [ADR-008](docs/adr/ADR-008-toolchain-through-kcode.md) | The toolchain through KaririCode Devkit |
 | [ADR-009](docs/adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
+| [ADR-010](docs/adr/ADR-010-specification-4.8.1-failures-and-lanes.md) | Specification 4.8.1: one rule per named constructor, typed failure data, two lane modes |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | |
 
 ## Security

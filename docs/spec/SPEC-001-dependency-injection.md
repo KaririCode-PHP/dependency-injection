@@ -134,18 +134,18 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ## 6. Error Model
 
-Every exception extends the kariricode/exception base of its family (`ConfigurationException`, `ContainerException` or `NotFoundException` of that package) and implements `DependencyInjectionException`, an interface that extends `KaririCode\Contract\Exception\ExceptionInterface` and `Psr\Container\ContainerExceptionInterface`. Constructors are private, so instances come only from named factories. `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` and never copy a foreign exception's message (E-047); the cause stays in `getPrevious()` (ADR-009).
+Every exception extends the kariricode/exception base of its family (`ConfigurationException`, `ContainerException` or `NotFoundException` of that package) and implements `DependencyInjectionException`, an interface that extends `KaririCode\Contract\Exception\ExceptionInterface` and `Psr\Container\ContainerExceptionInterface`. Constructors are private, so instances come only from named factories, one per rule, which set the typed data a handler reads (`$serviceId`, `$decorator`, `$scope`, `$path`…) instead of the message (ADR-010). `$e->errorCode` is the `DiCode` case and `getCode()` its number; messages start with `[DI_31xx]` and never copy a foreign exception's message (E-047); the cause stays in `getPrevious()` (ADR-009).
 
 | Code | `DiCode` case | Factory | Family |
 |---|---|---|---|
 | 3100 | `DuplicateBinding` | `BindingException::duplicateBinding` | Configuration |
-| 3101 | `InvalidConcrete` | `BindingException::invalidConcrete` | Configuration |
-| 3102 | `FrozenContainer` | `BindingException::frozenContainer` | Configuration |
+| 3101 | `InvalidConcrete` | `BindingException::emptyId`, `emptyConcrete`, `concreteNotInstantiable`, `selfBinding`, `lazyNeedsClassName`, `lazyNeedsUserClass`, `notAStaticFactory`, `idNotInstantiable`, `overridesNeedAClassBinding` | Configuration |
+| 3102 | `FrozenContainer` | `BindingException::frozenContainer`, `contextualBindingAfterFreeze`, `decoratorAfterFreeze` | Configuration |
 | 3103 | `InterfaceWithoutConcrete` | `BindingException::interfaceWithoutConcrete` | Configuration |
 | 3104 | `IncompleteContextualBinding` | `BindingException::incompleteContextualBinding` | Configuration |
-| 3105 | `InvalidScope` | `BindingException::invalidScope` | Configuration |
-| 3106 | `InvalidDecorator` | `BindingException::invalidDecorator` | Configuration |
-| 3107 | `NotBound` | `BindingException::notBound` | Configuration |
+| 3105 | `InvalidScope` | `BindingException::scopeNameMissing`, `scopeNameOnUnscoped` | Configuration |
+| 3106 | `InvalidDecorator` | `BindingException::decoratorNotFound`, `decoratorNotInstantiable`, `decoratorWithoutInner` | Configuration |
+| 3107 | `NotBound` | `BindingException::tagWithoutBinding` | Configuration |
 | 3110 | `ServiceNotFound` | `NotFoundException::serviceNotFound` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
 | 3111 | `ParameterNotResolvable` | `ContainerException::parameterNotResolvable` | ContainerFailure |
 | 3112 | `ResolutionFailed` | `ContainerException::resolutionFailed` | ContainerFailure |
@@ -154,16 +154,18 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 | 3115 | `DependencyNotFound` | `ContainerException::dependencyNotFound` | ContainerFailure |
 | 3120 | `ScopeNotActive` | `ScopeException::notActive` | ContainerFailure |
 | 3121 | `ScopeAlreadyActive` | `ScopeException::alreadyActive` | ContainerFailure |
-| 3130 | `CompilationWriteFailed` | `CompilationException::writeFailed` | Configuration |
+| 3130 | `CompilationWriteFailed` | `CompilationException::parentNotADirectory`, `directoryNotCreated`, `temporaryFileNotWritten`, `renameFailed` | Configuration |
 | 3131 | `InvalidCompiledClassName` | `CompilationException::invalidClassName` | Configuration |
-| 3132 | `UncompilableService` | `CompilationException::unresolvableService` | Configuration |
-| 3133 | `InvalidGeneratedCode` | `CompilationException::invalidGeneratedCode` | Configuration |
+| 3132 | `UncompilableService` | `CompilationException::bindingNotCompilable` | Configuration |
+| 3133 | `InvalidGeneratedCode` | `CompilationException::generatedCodeInvalid` (PHP's `ParseError` in `getPrevious()`) | Configuration |
 | 3150 | `CircularDependency` | `CircularDependencyException::detected` | ContainerFailure |
 | 3160 | `ConflictingLifecycle` | `AttributeException::conflictingLifecycle` | Configuration |
 | 3161 | `AttributedClassNotFound` | `AttributeException::classNotFound` | Configuration |
 | 3162 | `MissingLifecycle` | `AttributeException::missingLifecycle` | Configuration |
 
-3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks uniqueness, range, family, the `DiCode` case and the prefix; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
+The seven named constructors of 5.0.0 that take a text — `BindingException::invalidConcrete`, `invalidScope`, `invalidDecorator` and `notBound`, `CompilationException::writeFailed`, `unresolvableService` and `invalidGeneratedCode` — are deprecated and go in 6.0.0, which gives each failure its own class (ADR-010).
+
+3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
 
 ---
 

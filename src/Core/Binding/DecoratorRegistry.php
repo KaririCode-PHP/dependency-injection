@@ -42,7 +42,7 @@ final class DecoratorRegistry
     public function register(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
         if ($this->frozen) {
-            throw BindingException::frozenContainer("decorator {$decoratorClass} of {$serviceId}");
+            throw BindingException::decoratorAfterFreeze($decoratorClass, $serviceId);
         }
 
         $class = $this->validate($decoratorClass);
@@ -97,11 +97,11 @@ final class DecoratorRegistry
     private function validate(string $decoratorClass): string
     {
         if (! class_exists($decoratorClass)) {
-            throw BindingException::invalidDecorator($decoratorClass, 'class does not exist');
+            throw BindingException::decoratorNotFound($decoratorClass);
         }
 
         if (! new \ReflectionClass($decoratorClass)->isInstantiable()) {
-            throw BindingException::invalidDecorator($decoratorClass, 'class is not instantiable');
+            throw BindingException::decoratorNotInstantiable($decoratorClass);
         }
 
         return $decoratorClass;
@@ -114,10 +114,7 @@ final class DecoratorRegistry
         $first = $constructor?->getParameters()[0] ?? null;
 
         if (null === $first) {
-            throw BindingException::invalidDecorator(
-                $decoratorClass,
-                'the first constructor parameter must receive the decorated instance',
-            );
+            throw BindingException::decoratorWithoutInner($decoratorClass);
         }
 
         return $first->getName();

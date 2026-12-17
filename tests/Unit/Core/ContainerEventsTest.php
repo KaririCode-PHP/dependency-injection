@@ -16,6 +16,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
 use KaririCode\DependencyInjection\Tests\Fixture\NotificationService;
 use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -34,7 +35,8 @@ final class ContainerEventsTest extends TestCase
         $this->container->bind(CacheInterface::class, MemoryCache::class);
     }
 
-    public function testEveryBuildIsReportedWithItsDuration(): void
+    #[Test]
+    public function everyBuildIsReportedWithItsDuration(): void
     {
         $this->container->get(SmtpMailer::class);
 
@@ -52,7 +54,8 @@ final class ContainerEventsTest extends TestCase
         }
     }
 
-    public function testCachedSingletonsAreNotReportedAgain(): void
+    #[Test]
+    public function cachedSingletonsAreNotReportedAgain(): void
     {
         $this->container->get(LoggerInterface::class);
         $this->container->get(LoggerInterface::class);
@@ -60,7 +63,8 @@ final class ContainerEventsTest extends TestCase
         self::assertCount(1, $this->events->events);
     }
 
-    public function testANestedFailureIsReportedOnceForTheRequestedId(): void
+    #[Test]
+    public function aNestedFailureIsReportedOnceForTheRequestedId(): void
     {
         try {
             $this->container->get(NotificationService::class);
@@ -77,7 +81,8 @@ final class ContainerEventsTest extends TestCase
         self::assertSame(ContainerException::class, $failures[0]->exception);
     }
 
-    public function testFailuresAfterSuccessfulCallsAreStillReported(): void
+    #[Test]
+    public function failuresAfterSuccessfulCallsAreStillReported(): void
     {
         $this->container->get(LoggerInterface::class);
 
@@ -89,7 +94,8 @@ final class ContainerEventsTest extends TestCase
         self::assertCount(1, array_filter($this->events->events, static fn(object $e): bool => $e instanceof ResolutionFailed));
     }
 
-    public function testAnUnknownIdIsReportedAsNotFound(): void
+    #[Test]
+    public function anUnknownIdIsReportedAsNotFound(): void
     {
         try {
             $this->container->get('missing');
@@ -100,7 +106,8 @@ final class ContainerEventsTest extends TestCase
         self::assertEquals([new ResolutionFailed('missing', 3110, NotFoundException::class)], $this->events->events);
     }
 
-    public function testWithoutADispatcherNothingIsMeasured(): void
+    #[Test]
+    public function withoutADispatcherNothingIsMeasured(): void
     {
         $container = new Container();
         $container->bind(LoggerInterface::class, FileLogger::class);

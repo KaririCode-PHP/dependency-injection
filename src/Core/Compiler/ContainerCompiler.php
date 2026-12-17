@@ -133,23 +133,23 @@ final class ContainerCompiler
         $directory = \dirname($outputPath);
 
         if (file_exists($directory) && ! is_dir($directory)) {
-            throw CompilationException::writeFailed($outputPath, 'parent path exists and is not a directory');
+            throw CompilationException::parentNotADirectory($outputPath);
         }
 
         if (! is_dir($directory) && ! mkdir(directory: $directory, permissions: 0o755, recursive: true) && ! is_dir($directory)) {
-            throw CompilationException::writeFailed($outputPath, 'cannot create directory');
+            throw CompilationException::directoryNotCreated($outputPath);
         }
 
         $temporary = $outputPath . '.' . bin2hex(random_bytes(6)) . '.tmp';
 
         if (false === file_put_contents(filename: $temporary, data: $code, flags: LOCK_EX)) {
-            throw CompilationException::writeFailed($outputPath, 'cannot write temporary file');
+            throw CompilationException::temporaryFileNotWritten($outputPath);
         }
 
         if (! rename($temporary, $outputPath)) {
             unlink($temporary);
 
-            throw CompilationException::writeFailed($outputPath, 'atomic rename failed');
+            throw CompilationException::renameFailed($outputPath);
         }
 
         if (\function_exists('opcache_invalidate')) {
@@ -231,7 +231,7 @@ final class ContainerCompiler
 
         // Binding guarantees that ClassName concretes are instantiable classes.
         if (! \is_string($concrete) || ! class_exists($concrete)) {
-            throw CompilationException::unresolvableService($binding->id, 'only class and alias bindings compile');
+            throw CompilationException::bindingNotCompilable($binding->id);
         }
 
         $reflector = new \ReflectionClass($concrete);
@@ -418,7 +418,7 @@ final class ContainerCompiler
     /**
      * @return array<string, list<string>> consumer → dependencies bound to closures
      *
-     * @psalm-suppress RedundantCastGivenDocblockType PHP turns numeric-string ids into int keys
+     * @psalm-suppress RedundantCastGivenDocblockType Psalm takes string array keys at their word; PHP turns a numeric-string id into an int key, which the cast undoes (E-077)
      */
     private function runtimeContextual(CompilationSource $source): array
     {
@@ -437,7 +437,7 @@ final class ContainerCompiler
         return $map;
     }
 
-    /** @psalm-suppress RedundantCastGivenDocblockType PHP turns numeric-string ids into int keys */
+    /** @psalm-suppress RedundantCastGivenDocblockType Psalm takes string array keys at their word; PHP turns a numeric-string id into an int key, which the cast undoes (E-077) */
     private function configureBody(CompilationSource $source): string
     {
         $lines = [];
@@ -542,10 +542,10 @@ final class ContainerCompiler
     private function assertParses(string $code): void
     {
         try {
-            // @phpstan-ignore function.resultUnused (called for the ParseError it raises)
+            // @phpstan-ignore function.resultUnused (PHPStan does not know that token_get_all() with TOKEN_PARSE throws the ParseError this call is for; E-077)
             token_get_all($code, TOKEN_PARSE);
         } catch (\ParseError $error) {
-            throw CompilationException::invalidGeneratedCode($error->getMessage() . ' on line ' . $error->getLine());
+            throw CompilationException::generatedCodeInvalid($error);
         }
     }
 }

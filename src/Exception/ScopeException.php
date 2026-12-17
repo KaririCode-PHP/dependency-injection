@@ -12,6 +12,7 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  * Preconditions: scopes are begun and ended by the runtime around a unit of
  * work; ScopeRegistry::isActive() is the non-throwing query.
+ * The scope is typed data, `$scope` (Specification 4.8.1 §8.4; ADR-010).
  *
  * Thread-safety: immutable once thrown.
  *
@@ -21,8 +22,8 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  *     $container->beginScope('request'); // a second call throws 3121
  *
- * References: Spec V4.3.3 §8.4 (ContainerFailure family) and §12;
- * kariricode/exception ContainerException; ADR-009.
+ * References: Specification 4.8.1 §8.4 (ContainerFailure family) and §12;
+ * kariricode/exception ContainerException; ADR-009; ADR-010.
  *
  * @since 4.0.0
  *
@@ -30,6 +31,9 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  */
 final class ScopeException extends ContainerFailure implements DependencyInjectionException
 {
+    /** The scope that is not, or is already, active. */
+    public private(set) ?string $scope = null;
+
     private function __construct(DiCode $code, string $message)
     {
         parent::__construct(errorCode: $code, message: $message);
@@ -37,11 +41,17 @@ final class ScopeException extends ContainerFailure implements DependencyInjecti
 
     public static function notActive(string $scope): self
     {
-        return new self(DiCode::ScopeNotActive, "Scope '{$scope}' is not active. Call beginScope('{$scope}') first.");
+        $inactive = new self(DiCode::ScopeNotActive, "Scope '{$scope}' is not active. Call beginScope('{$scope}') first.");
+        $inactive->scope = $scope;
+
+        return $inactive;
     }
 
     public static function alreadyActive(string $scope): self
     {
-        return new self(DiCode::ScopeAlreadyActive, "Scope '{$scope}' is already active.");
+        $active = new self(DiCode::ScopeAlreadyActive, "Scope '{$scope}' is already active.");
+        $active->scope = $scope;
+
+        return $active;
     }
 }

@@ -20,6 +20,7 @@ use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
 use KaririCode\DependencyInjection\Exception\DiCode;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -43,13 +44,19 @@ final class ExceptionHierarchyTest extends TestCase
         AttributeException::class => Configuration::class,
     ];
 
-    public function testEveryFactoryUsesAUniqueCodeInsideTheRegisteredRange(): void
+    #[Test]
+    public function everyFactoryUsesAUniqueCodeInsideTheRegisteredRange(): void
     {
         $exceptions = $this->everyFactoryProduct();
-        $codes = array_map(static fn(\Throwable $e): int => (int) $e->getCode(), $exceptions);
+        $classesByCode = [];
+
+        foreach ($exceptions as $exception) {
+            $classesByCode[(int) $exception->getCode()][$exception::class] = true;
+        }
 
         self::assertGreaterThanOrEqual(24, \count($exceptions));
-        self::assertSame(\count($codes), \count(array_unique($codes)), 'Duplicate error code: ' . implode(',', $codes));
+        // Several named constructors may state rules of one failure, one code (Specification 4.8.1 §8.4; ADR-010).
+        self::assertSame([], array_keys(array_filter($classesByCode, static fn(array $classes): bool => \count($classes) > 1)), 'a code is shared by two classes');
 
         foreach ($exceptions as $exception) {
             self::assertInstanceOf(ExceptionInterface::class, $exception);
@@ -60,10 +67,11 @@ final class ExceptionHierarchyTest extends TestCase
             self::assertStringStartsWith(\sprintf('[DI_%d] ', $exception->getCode()), $exception->getMessage());
         }
 
-        self::assertCount(\count(DiCode::cases()), $codes, 'every DiCase is thrown by exactly one factory');
+        self::assertCount(\count(DiCode::cases()), $classesByCode, 'every DiCode case is thrown by a factory');
     }
 
-    public function testEveryCodeSitsInTheBlockRegisteredForThePrefix(): void
+    #[Test]
+    public function everyCodeSitsInTheBlockRegisteredForThePrefix(): void
     {
         $block = DiCode::block();
 
@@ -75,7 +83,8 @@ final class ExceptionHierarchyTest extends TestCase
         }
     }
 
-    public function testEachExceptionImplementsExactlyItsContractFamily(): void
+    #[Test]
+    public function eachExceptionImplementsExactlyItsContractFamily(): void
     {
         foreach (self::EXPECTED_FAMILY as $class => $family) {
             $implemented = array_values(array_filter(
@@ -90,7 +99,8 @@ final class ExceptionHierarchyTest extends TestCase
         self::assertNotContains(NotFoundExceptionInterface::class, class_implements(ContainerException::class));
     }
 
-    public function testForeignMessagesAreNotCopied(): void
+    #[Test]
+    public function foreignMessagesAreNotCopied(): void
     {
         $cause = new \RuntimeException('password=hunter2 for alice@example.com');
 
@@ -101,13 +111,15 @@ final class ExceptionHierarchyTest extends TestCase
         }
     }
 
-    public function testNotFoundCarriesTheMissingId(): void
+    #[Test]
+    public function notFoundCarriesTheMissingId(): void
     {
         self::assertSame('logger', NotFoundException::serviceNotFound('logger')->serviceId);
         self::assertSame('Abstract\\Thing', NotFoundException::notInstantiable('Abstract\\Thing')->serviceId);
     }
 
-    public function testExceptionsCanOnlyBeCreatedThroughFactories(): void
+    #[Test]
+    public function exceptionsCanOnlyBeCreatedThroughFactories(): void
     {
         foreach (array_keys(self::EXPECTED_FAMILY) as $class) {
             self::assertTrue(new \ReflectionMethod($class, '__construct')->isPrivate(), $class);
@@ -169,6 +181,7 @@ final class ExceptionHierarchyTest extends TestCase
             'array' => ['A', 'B'],
             NotFoundException::class => NotFoundException::serviceNotFound('dependency'),
             \Throwable::class => new \RuntimeException('cause'),
+            \ParseError::class => new \ParseError('syntax error'),
             default => 'sample',
         };
     }

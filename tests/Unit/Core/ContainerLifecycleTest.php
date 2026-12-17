@@ -21,6 +21,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContainerLifecycleTest extends TestCase
@@ -34,7 +35,8 @@ final class ContainerLifecycleTest extends TestCase
 
     // ── Scopes ───────────────────────────────────────────────────────────
 
-    public function testScopedInstanceLivesUntilTheScopeEnds(): void
+    #[Test]
+    public function scopedInstanceLivesUntilTheScopeEnds(): void
     {
         $this->container->scoped(RequestContext::class);
 
@@ -48,7 +50,8 @@ final class ContainerLifecycleTest extends TestCase
         $this->container->endScope('request');
     }
 
-    public function testResolvingOutsideTheScopeFails(): void
+    #[Test]
+    public function resolvingOutsideTheScopeFails(): void
     {
         $this->container->scoped(RequestContext::class, scope: 'tenant');
 
@@ -60,7 +63,8 @@ final class ContainerLifecycleTest extends TestCase
 
     // ── Lazy ghosts ──────────────────────────────────────────────────────
 
-    public function testLazyDefersConstructionAndDependencies(): void
+    #[Test]
+    public function lazyDefersConstructionAndDependencies(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->lazy(ReadonlyReport::class);
@@ -73,7 +77,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertSame($report, $this->container->get(ReadonlyReport::class));
     }
 
-    public function testLazyBindingUnderAnIdOfItsOwn(): void
+    #[Test]
+    public function lazyBindingUnderAnIdOfItsOwn(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->lazy('report', ReadonlyReport::class);
@@ -83,7 +88,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertInstanceOf(FileLogger::class, $report->logger);
     }
 
-    public function testDecoratorsWithTheDefaultPriorityAreOrderedBetweenLowerAndHigher(): void
+    #[Test]
+    public function decoratorsWithTheDefaultPriorityAreOrderedBetweenLowerAndHigher(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->bind(CacheInterface::class, MemoryCache::class);
@@ -97,7 +103,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertInstanceOf(AuditLogger::class, $middle->inner);
     }
 
-    public function testLazyClassWithoutConstructorInitialises(): void
+    #[Test]
+    public function lazyClassWithoutConstructorInitialises(): void
     {
         $this->container->lazy(SimpleService::class);
 
@@ -106,7 +113,8 @@ final class ContainerLifecycleTest extends TestCase
 
     // ── Decorators ───────────────────────────────────────────────────────
 
-    public function testDecoratorsWrapInPriorityOrderAndAutowireExtraDependencies(): void
+    #[Test]
+    public function decoratorsWrapInPriorityOrderAndAutowireExtraDependencies(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->bind(CacheInterface::class, MemoryCache::class);
@@ -122,7 +130,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertSame($logger, $this->container->get(LoggerInterface::class));
     }
 
-    public function testDecoratorsApplyToAutowiredClasses(): void
+    #[Test]
+    public function decoratorsApplyToAutowiredClasses(): void
     {
         $this->container->decorate(FileLogger::class, CachingLogger::class);
 
@@ -131,7 +140,8 @@ final class ContainerLifecycleTest extends TestCase
 
     // ── Providers ────────────────────────────────────────────────────────
 
-    public function testEagerProvidersRegisterImmediatelyAndBootOnce(): void
+    #[Test]
+    public function eagerProvidersRegisterImmediatelyAndBootOnce(): void
     {
         $provider = new CountingProvider();
         $this->container->addProvider($provider);
@@ -145,7 +155,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertSame(1, $provider->booted);
     }
 
-    public function testProviderAddedAfterBootIsBootedImmediately(): void
+    #[Test]
+    public function providerAddedAfterBootIsBootedImmediately(): void
     {
         $this->container->boot();
         $provider = new CountingProvider();
@@ -154,7 +165,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertSame(1, $provider->booted);
     }
 
-    public function testInstancesOfTheSameProviderClassAreIndependent(): void
+    #[Test]
+    public function instancesOfTheSameProviderClassAreIndependent(): void
     {
         $first = new CountingProvider();
         $second = new CountingProvider();
@@ -165,7 +177,8 @@ final class ContainerLifecycleTest extends TestCase
         self::assertSame([1, 1], [$first->booted, $second->booted]);
     }
 
-    public function testDeferredProviderLoadsOnceOnFirstRequest(): void
+    #[Test]
+    public function deferredProviderLoadsOnceOnFirstRequest(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $this->container->singleton(CacheInterface::class, MemoryCache::class);

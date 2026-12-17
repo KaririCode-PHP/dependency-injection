@@ -17,6 +17,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\NullableDependencies;
 use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithDefaults;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AutoWiringResolverTest extends TestCase
@@ -33,12 +34,14 @@ final class AutoWiringResolverTest extends TestCase
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
     }
 
-    public function testClassWithoutConstructorNeedsNoArguments(): void
+    #[Test]
+    public function classWithoutConstructorNeedsNoArguments(): void
     {
         self::assertSame([], $this->resolver->resolveParameters(SimpleService::class, $this->container));
     }
 
-    public function testResolvesServicesDefaultsAndNullables(): void
+    #[Test]
+    public function resolvesServicesDefaultsAndNullables(): void
     {
         $arguments = $this->resolver->resolveParameters(ServiceWithDefaults::class, $this->container);
 
@@ -46,14 +49,16 @@ final class AutoWiringResolverTest extends TestCase
         self::assertSame([3, null], [$arguments[1], $arguments[2]]);
     }
 
-    public function testOverridesWinByParameterName(): void
+    #[Test]
+    public function overridesWinByParameterName(): void
     {
         $arguments = $this->resolver->resolveParameters(ServiceWithDefaults::class, $this->container, ['retries' => 7]);
 
         self::assertSame(7, $arguments[1]);
     }
 
-    public function testContextualClassAndClosureBindings(): void
+    #[Test]
+    public function contextualClassAndClosureBindings(): void
     {
         $this->contextual->set(RedisCache::class, LoggerInterface::class, CustomLogger::class);
         self::assertInstanceOf(CustomLogger::class, $this->resolver->resolveParameters(RedisCache::class, $this->container)[0]);
@@ -63,7 +68,8 @@ final class AutoWiringResolverTest extends TestCase
         self::assertSame($logger, $this->resolver->resolveParameters(RedisCache::class, $this->container)[0]);
     }
 
-    public function testNonInstantiableClassIsReported(): void
+    #[Test]
+    public function nonInstantiableClassIsReported(): void
     {
         $this->expectException(NotFoundException::class);
         $this->expectExceptionCode(3114);
@@ -71,7 +77,8 @@ final class AutoWiringResolverTest extends TestCase
         $this->resolver->constructorPlan(AbstractService::class);
     }
 
-    public function testConstructorPlanIsComputedOnce(): void
+    #[Test]
+    public function constructorPlanIsComputedOnce(): void
     {
         $plan = $this->resolver->constructorPlan(ServiceWithDefaults::class);
 
@@ -81,7 +88,8 @@ final class AutoWiringResolverTest extends TestCase
         self::assertTrue($plan[2]->nullable);
     }
 
-    public function testClassLevelGuardDetectsRepeatsAndIsLifo(): void
+    #[Test]
+    public function classLevelGuardDetectsRepeatsAndIsLifo(): void
     {
         $this->resolver->beginResolving('A');
         $this->resolver->beginResolving('B');
@@ -94,7 +102,8 @@ final class AutoWiringResolverTest extends TestCase
         $this->resolver->beginResolving('A');
     }
 
-    public function testPlanForUnknownClassIsNotFound(): void
+    #[Test]
+    public function planForUnknownClassIsNotFound(): void
     {
         $this->expectException(NotFoundException::class);
         $this->expectExceptionCode(3110);
@@ -102,7 +111,8 @@ final class AutoWiringResolverTest extends TestCase
         new AutoWiringResolver(new ContextualBindingRegistry())->constructorPlan('Unknown\\Missing');
     }
 
-    public function testNullableParametersWithoutDefaultResolveToNull(): void
+    #[Test]
+    public function nullableParametersWithoutDefaultResolveToNull(): void
     {
         $arguments = new AutoWiringResolver(new ContextualBindingRegistry())
             ->resolveParameters(NullableDependencies::class, new Container());

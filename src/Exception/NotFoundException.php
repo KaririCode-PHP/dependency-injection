@@ -22,8 +22,8 @@ use Psr\Container\NotFoundExceptionInterface;
  *
  *     if (!$container->has(Mailer::class)) { return; } // instead of catching
  *
- * References: Spec V4.3.3 §8.4 (NotFound family) and §9.3 (E-036);
- * kariricode/exception NotFoundException; ADR-009;
+ * References: Specification 4.8.1 §8.4 (NotFound family) and §9.3 (E-036);
+ * kariricode/exception NotFoundException; ADR-009; ADR-010;
  * PHP-FIG PSR-11 §1.1.2.
  *
  * @see https://www.php-fig.org/psr/psr-11/

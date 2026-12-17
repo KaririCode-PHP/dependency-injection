@@ -51,22 +51,22 @@ final readonly class Binding
         array $tags = [],
     ) {
         if ('' === $id) {
-            throw BindingException::invalidConcrete($id, 'service id must not be empty');
+            throw BindingException::emptyId();
         }
 
         $this->kind = $this->classify($id, $concrete);
         $this->tags = array_values(array_unique($tags));
 
         if (Scope::Scoped === $scope && (null === $scopeName || '' === $scopeName)) {
-            throw BindingException::invalidScope($id, 'scoped bindings require a scope name');
+            throw BindingException::scopeNameMissing($id);
         }
 
         if (Scope::Scoped !== $scope && null !== $scopeName) {
-            throw BindingException::invalidScope($id, "scope name '{$scopeName}' is only valid for scoped bindings");
+            throw BindingException::scopeNameOnUnscoped($id, $scopeName);
         }
 
         if ($lazy && ConcreteKind::ClassName !== $this->kind) {
-            throw BindingException::invalidConcrete($id, 'lazy bindings require a class name');
+            throw BindingException::lazyNeedsClassName($id);
         }
     }
 
@@ -135,19 +135,19 @@ final readonly class Binding
         }
 
         if ('' === $concrete) {
-            throw BindingException::invalidConcrete($id, 'concrete must not be an empty string');
+            throw BindingException::emptyConcrete($id);
         }
 
         if (class_exists($concrete)) {
             if (! new \ReflectionClass($concrete)->isInstantiable()) {
-                throw BindingException::invalidConcrete($id, "'{$concrete}' is not instantiable");
+                throw BindingException::concreteNotInstantiable($id, $concrete);
             }
 
             return ConcreteKind::ClassName;
         }
 
         if ($concrete === $id) {
-            throw BindingException::invalidConcrete($id, 'binding resolves to itself; bind a concrete class, factory or instance');
+            throw BindingException::selfBinding($id);
         }
 
         return ConcreteKind::Alias;

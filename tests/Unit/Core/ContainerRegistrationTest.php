@@ -15,6 +15,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
 use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ContainerRegistrationTest extends TestCase
@@ -26,7 +27,8 @@ final class ContainerRegistrationTest extends TestCase
         $this->container = new Container();
     }
 
-    public function testDuplicateRegistrationIsRejected(): void
+    #[Test]
+    public function duplicateRegistrationIsRejected(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
 
@@ -36,7 +38,8 @@ final class ContainerRegistrationTest extends TestCase
         $this->container->bind(LoggerInterface::class, CustomLogger::class);
     }
 
-    public function testIdWithoutConcreteMustBeInstantiable(): void
+    #[Test]
+    public function idWithoutConcreteMustBeInstantiable(): void
     {
         $cases = [
             LoggerInterface::class => 3103,
@@ -54,7 +57,8 @@ final class ContainerRegistrationTest extends TestCase
         }
     }
 
-    public function testReplaceKeepsScopeAndDropsTheCachedInstance(): void
+    #[Test]
+    public function replaceKeepsScopeAndDropsTheCachedInstance(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $before = $this->container->get(LoggerInterface::class);
@@ -67,7 +71,8 @@ final class ContainerRegistrationTest extends TestCase
         self::assertSame($after, $this->container->get(LoggerInterface::class));
     }
 
-    public function testReplaceDropsScopedInstances(): void
+    #[Test]
+    public function replaceDropsScopedInstances(): void
     {
         $this->container->scoped(LoggerInterface::class, FileLogger::class);
         $this->container->beginScope('request');
@@ -78,14 +83,16 @@ final class ContainerRegistrationTest extends TestCase
         self::assertInstanceOf(CustomLogger::class, $this->container->get(LoggerInterface::class));
     }
 
-    public function testReplaceOfUnknownIdCreatesATransientBinding(): void
+    #[Test]
+    public function replaceOfUnknownIdCreatesATransientBinding(): void
     {
         $this->container->replace('fresh', SimpleService::class);
 
         self::assertNotSame($this->container->get('fresh'), $this->container->get('fresh'));
     }
 
-    public function testTagsAccumulate(): void
+    #[Test]
+    public function tagsAccumulate(): void
     {
         $this->container->singleton('svc', FileLogger::class);
         $this->container->tag('svc', 'one');
@@ -94,15 +101,18 @@ final class ContainerRegistrationTest extends TestCase
         self::assertSame(['one', 'two'], $this->container->bindings->find('svc')?->tags);
     }
 
-    public function testTaggingAnUnboundIdIsRejected(): void
+    #[Test]
+    public function taggingAnUnboundIdIsRejected(): void
     {
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3107);
+        $this->expectExceptionMessage("Cannot tag 'unknown': no binding is registered for it.");
 
         $this->container->tag('unknown', 'group');
     }
 
-    public function testLazyAcceptsOnlyUserDefinedInstantiableClasses(): void
+    #[Test]
+    public function lazyAcceptsOnlyUserDefinedInstantiableClasses(): void
     {
         foreach (['not-a-class', LoggerInterface::class, AbstractService::class, \ArrayObject::class] as $concrete) {
             try {
@@ -114,14 +124,16 @@ final class ContainerRegistrationTest extends TestCase
         }
     }
 
-    public function testLazyScopedBindingGetsAScopeName(): void
+    #[Test]
+    public function lazyScopedBindingGetsAScopeName(): void
     {
         $this->container->lazy(RequestContext::class, scope: Scope::Scoped, scopeName: 'job');
 
         self::assertSame('job', $this->container->bindings->find(RequestContext::class)?->scopeName);
     }
 
-    public function testFreezeSealsTheGraphButNotRuntimeValues(): void
+    #[Test]
+    public function freezeSealsTheGraphButNotRuntimeValues(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);
         $source = $this->container->freeze();

@@ -28,7 +28,7 @@ use Psr\Container\ContainerExceptionInterface;
  *
  *     try { $container->get($id); } catch (DependencyInjectionException $failure) { $failure->getCode(); }
  *
- * References: Spec V4.3.3 §8.4 (exception families) and §8.5 (fail fast);
+ * References: Specification 4.8.1 §8.4 (exception families) and §8.5 (fail fast);
  * PHP-FIG PSR-11 §1.2; kariricode/exception CODE-BLOCKS.md (DI 3100–3169);
  * ADR-009.
  *

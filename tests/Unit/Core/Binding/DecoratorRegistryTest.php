@@ -12,11 +12,13 @@ use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DecoratorRegistryTest extends TestCase
 {
-    public function testChainIsSortedByAscendingPriorityWithStableTies(): void
+    #[Test]
+    public function chainIsSortedByAscendingPriorityWithStableTies(): void
     {
         $registry = new DecoratorRegistry();
         $registry->register(LoggerInterface::class, TimestampLogger::class, 20);
@@ -30,7 +32,8 @@ final class DecoratorRegistryTest extends TestCase
         self::assertSame([], $registry->chainFor('none'));
     }
 
-    public function testRecordsTheInnerParameterName(): void
+    #[Test]
+    public function recordsTheInnerParameterName(): void
     {
         $registry = new DecoratorRegistry();
         $registry->register(LoggerInterface::class, CachingLogger::class);
@@ -38,7 +41,8 @@ final class DecoratorRegistryTest extends TestCase
         self::assertSame('inner', $registry->chainFor(LoggerInterface::class)[0]['parameter']);
     }
 
-    public function testRejectsInvalidDecorators(): void
+    #[Test]
+    public function rejectsInvalidDecorators(): void
     {
         foreach (['Missing\\Decorator', AbstractService::class, SimpleService::class] as $candidate) {
             try {
@@ -50,7 +54,8 @@ final class DecoratorRegistryTest extends TestCase
         }
     }
 
-    public function testFreezeBlocksRegistration(): void
+    #[Test]
+    public function freezeBlocksRegistration(): void
     {
         $registry = new DecoratorRegistry();
         $registry->freeze();
@@ -58,6 +63,7 @@ final class DecoratorRegistryTest extends TestCase
         self::assertTrue($registry->isFrozen());
         $this->expectException(BindingException::class);
         $this->expectExceptionCode(3102);
+        $this->expectExceptionMessage(\sprintf("Cannot register 'decorator %s of %s': the container is frozen.", CachingLogger::class, LoggerInterface::class));
 
         $registry->register(LoggerInterface::class, CachingLogger::class);
     }

@@ -8,11 +8,13 @@ use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
 use KaririCode\DependencyInjection\Tests\Fixture\LeafNode;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInject;
 use KaririCode\DependencyInjection\Tests\Fixture\TreeNode;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ParameterPlanTest extends TestCase
 {
-    public function testSelfAndParentTypesResolveToTheDeclaringHierarchy(): void
+    #[Test]
+    public function selfAndParentTypesResolveToTheDeclaringHierarchy(): void
     {
         $self = ParameterPlan::of(new \ReflectionParameter([TreeNode::class, 'attach'], 0));
         $parent = ParameterPlan::of(new \ReflectionParameter([LeafNode::class, 'adopt'], 0));
@@ -21,7 +23,8 @@ final class ParameterPlanTest extends TestCase
         self::assertSame(TreeNode::class, $parent->classType);
     }
 
-    public function testInjectAttributeAndBuiltinTypesAreCaptured(): void
+    #[Test]
+    public function injectAttributeAndBuiltinTypesAreCaptured(): void
     {
         $constructor = new \ReflectionMethod(ServiceWithInject::class, '__construct');
         [$cache, $name] = array_map(ParameterPlan::of(...), $constructor->getParameters());

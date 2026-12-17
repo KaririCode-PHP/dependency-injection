@@ -101,7 +101,7 @@ final readonly class ClassDiscoveryBridge
 
         foreach (self::LIFECYCLE_ATTRIBUTES as $attribute) {
             foreach ($reflector->getAttributes($attribute) as $instance) {
-                /** @var Singleton|Scoped|Transient $lifecycle */
+                /** @var Singleton|Scoped|Transient $lifecycle the analysers do not carry the class of a loop over attribute names into newInstance() (E-077) */
                 $lifecycle = $instance->newInstance();
                 $declared[] = $lifecycle;
             }
