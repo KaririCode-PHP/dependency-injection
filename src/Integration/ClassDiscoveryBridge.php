@@ -10,8 +10,8 @@ use KaririCode\DependencyInjection\Attribute\Scoped;
 use KaririCode\DependencyInjection\Attribute\Singleton;
 use KaririCode\DependencyInjection\Attribute\Tagged;
 use KaririCode\DependencyInjection\Attribute\Transient;
-use KaririCode\DependencyInjection\Binding\Binding;
-use KaririCode\DependencyInjection\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Binding\Binding;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\AttributeException;
 

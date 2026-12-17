@@ -10,15 +10,15 @@ declare(strict_types=1);
  * lazy ghost, on the runtime container.
  */
 
-use KaririCode\DependencyInjection\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
-use KaririCode\DependencyInjection\Tests\Fixtures\CacheInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\HeavyService;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MailerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MemoryCache;
-use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\HeavyService;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 

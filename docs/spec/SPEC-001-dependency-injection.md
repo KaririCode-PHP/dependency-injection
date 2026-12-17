@@ -77,7 +77,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 | kariricode/contract `BindableContainer` | `get()`, `has()`, `bind($abstract, $concrete = null, $singleton = false)`, `instance($abstract, mixed $value)` |
 | PSR-11 | `get()`, `has()` |
 | Registration extensions | `singleton()`, `scoped()`, `lazy()`, `register(Binding)`, `replace()`, `when()->needs()->give()`, `tag()`, `decorate()` |
-| Resolution | `tagged()`, `make($id, $overrides)`, `call($callable, $overrides)` |
+| Core\Resolution | `tagged()`, `make($id, $overrides)`, `call($callable, $overrides)` |
 | Lifecycle | `beginScope()`, `endScope()`, `addProvider()`, `boot()`, `freeze(): CompilationSource` |
 | Compilation | `Container::fromCompiled(CompiledDefinitions, ?EventDispatcherInterface)`, `missingRuntimeBindings()` |
 | Diagnostics (P5) | `$bindings`, `$scopes` (readonly), `$singletons` (`private(set)`) |
@@ -274,16 +274,16 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 | Directory | Files | Content |
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
-| Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
+| Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
+| Core/Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 9 | `DependencyInjectionException` (interface), `DiCode` and seven exceptions |
 | Integration/ | 1 | `ClassDiscoveryBridge` |
-| Lazy/ | 1 | `LazyFactory` |
+| Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
-| Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
-| Scope/ | 1 | `ScopeRegistry` |
+| Core/Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
+| Core/Scope/ | 1 | `ScopeRegistry` |
 | **src** | **37** | 3 633 lines |
 | tests | 66 | 22 test classes (unit, integration, conformance), fixtures, support |
 

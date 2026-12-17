@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Tests\Unit\Core;
 
-use KaririCode\DependencyInjection\Binding\Binding;
+use KaririCode\DependencyInjection\Core\Binding\Binding;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
-use KaririCode\DependencyInjection\Tests\Fixtures\AbstractService;
-use KaririCode\DependencyInjection\Tests\Fixtures\CacheInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\ExplodingService;
-use KaririCode\DependencyInjection\Tests\Fixtures\FileLogger;
-use KaririCode\DependencyInjection\Tests\Fixtures\LoggerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MailerInterface;
-use KaririCode\DependencyInjection\Tests\Fixtures\MemoryCache;
-use KaririCode\DependencyInjection\Tests\Fixtures\NotificationService;
-use KaririCode\DependencyInjection\Tests\Fixtures\PrivateConstructorService;
-use KaririCode\DependencyInjection\Tests\Fixtures\ServiceA;
-use KaririCode\DependencyInjection\Tests\Fixtures\ServiceWithDefaults;
-use KaririCode\DependencyInjection\Tests\Fixtures\SimpleService;
-use KaririCode\DependencyInjection\Tests\Fixtures\SmtpMailer;
-use KaririCode\DependencyInjection\Tests\Fixtures\VariadicHandler;
+use KaririCode\DependencyInjection\Tests\Fixture\AbstractService;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\ExplodingService;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\NotificationService;
+use KaririCode\DependencyInjection\Tests\Fixture\PrivateConstructorService;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceA;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithDefaults;
+use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\VariadicHandler;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
@@ -250,7 +250,7 @@ final class ContainerResolutionTest extends TestCase
     public function testScalarResultsBypassDecorators(): void
     {
         $this->container->bind('answer', static fn(): int => 42);
-        $this->container->decorate('answer', \KaririCode\DependencyInjection\Tests\Fixtures\CachingLogger::class);
+        $this->container->decorate('answer', \KaririCode\DependencyInjection\Tests\Fixture\CachingLogger::class);
 
         self::assertSame(42, $this->container->get('answer'));
     }
