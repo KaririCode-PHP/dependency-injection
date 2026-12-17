@@ -1,8 +1,8 @@
 # QD-V460-COMPLIANCE: kariricode/dependency-injection
 
 Quality record against KaririCode Specification 4.6.0 (§29.4), written from
-measured runs: the CI run of `main` at `b05335caf62bd9a1faa417188acee1f6464db4cb`
-(2026-12-16), [run 49961025544](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49961025544), on PHP 8.4.28 with KaririCode Devkit
+measured runs: the CI run of `main` at `37dddaf4e9900bcf103b9ff4dbb5963697923309`
+(2026-12-17), [run 49969062309](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49969062309), on PHP 8.4.28 with KaririCode Devkit
 1.8.0 (`kcode.phar`, SHA-256
 `ceb1ad0875cf3ddeea85d073d5339d8b768903a0b3b40a8b9b3ce059338d025d`) and the
 tools locked in `devkit.lock`. The component version is 5.0.0, released
@@ -20,7 +20,7 @@ from this revision.
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 197 methods within the §13 budgets of the Specification 4.6.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 45 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 37 file(s) in 44 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | within 1% of the baseline | dependency-injection/opcache: 30,105,068 instructions, PHP 8.4.28 | pass |
 | Unit tests | `composer test` | every suite passes; failOn* set | 466 tests, 5444 assertions | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 87%, mutation code coverage 98%, 109 escaped | pass |
@@ -32,7 +32,7 @@ PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` ([run 49961025544](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49961025544)).
+CI repeats every row above on each push to `main` ([run 49969062309](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/49969062309)).
 The instruction counts are not part of CI: `composer perf-cachegrind`
 runs where Valgrind is installed, against the baseline in
 `tools/quality/devkit-instructions.json` (PHP 8.4.28, OPcache mode).
