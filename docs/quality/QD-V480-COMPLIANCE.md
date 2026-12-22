@@ -5,7 +5,7 @@ measured runs: the CI run of the pull request of the release at `e5ed628cfd3bf77
 (2026-12-22), [run 51089506095](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51089506095), on PHP 8.4.29 with
 KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
 `a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b`) and the
-tools locked in `devkit.lock`. The component version is 5.2.1; whose code is that of this revision.
+tools locked in `devkit.lock`. The component version is 5.2.1, whose code is that of this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
