@@ -270,12 +270,13 @@ final readonly class ServiceCode
         $declaring = $reflection->getDeclaringClass();
 
         $class = match (strtolower($scope)) {
-            'self', 'static' => $declaring?->getName(),
+            'self' => $declaring?->getName(),
             'parent' => ($declaring?->getParentClass() ?: null)?->getName(),
             default => $scope,
         };
 
-        return null === $class ? null : '\\' . ltrim($class, '\\') . '::' . $constant;
+        // A private or protected constant cannot be named outside its class.
+        return \defined("{$class}::{$constant}") ? "\\{$class}::{$constant}" : $this->exportValue($reflection->getDefaultValue());
     }
 
     private function exportValue(mixed $value): ?string

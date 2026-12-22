@@ -39,15 +39,15 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 - A scope begun in one Fiber is no longer seen by another.
 - A discarded container is freed at once, without waiting for PHP to collect
   cycles.
+- `ClassDiscoveryBridge::registerFromMetadata()` refuses an entry without a
+  class name (3163), which it used to skip.
+- A lifecycle attribute on an interface or a trait raises 3101, the type is
+  not instantiable, where it raised 3161, the class does not exist.
 
 ### Deprecated
 
 - `AutoWiringResolver::beginResolving()` and `endResolving()`: the container
   finds cycles by id and call stack.
-- `ClassDiscoveryBridge::registerFromMetadata()` refuses an entry without a
-  class name (3163), which it used to skip.
-- A lifecycle attribute on an interface or a trait raises 3101, the type is
-  not instantiable, where it raised 3161, the class does not exist.
 
 ### Fixed
 
@@ -57,6 +57,9 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   without DI attributes registers nothing, where it raised 3161.
 - A decorator class listed twice in a batch is refused, where it wrapped the
   service twice.
+- A constructor default that names a private or protected constant is compiled
+  as its value. The generated code named the constant and failed when the
+  service was requested.
 
 ## [5.1.0] — 2026-12-17
 

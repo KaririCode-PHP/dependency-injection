@@ -17,10 +17,13 @@ use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
 use KaririCode\DependencyInjection\Tests\Fixture\Mode;
 use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithConstantDefaults;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInheritedConstants;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInterfaceDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithObjectDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -95,6 +98,32 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString('\\' . Mode::class . '::Fast', $code);
         self::assertStringContainsString("['retries' => 3]", $code);
         self::assertStringContainsString('\\PHP_INT_MAX', $code);
+    }
+
+    #[Test]
+    public function aConstantIsNamedWhereItCanBeReadAndWrittenAsItsValueElsewhere(): void
+    {
+        $configure = static fn(Container $c) => $c->bind(ServiceWithConstantDefaults::class);
+        $container = new Container();
+        $configure($container);
+
+        $arguments = implode(', ', [
+            "'private'",
+            '3',
+            '\\' . ServiceWithInheritedConstants::class . '::REGION',
+            '\\' . ConfiguredService::class . '::DEFAULT_NAME',
+            '\\KaririCode\\DependencyInjection\\Tests\\Fixture\\CHANNEL',
+            '\\PHP_INT_SIZE',
+            '\\DIRECTORY_SEPARATOR',
+        ]);
+        self::assertStringContainsString(
+            'new \\' . ServiceWithConstantDefaults::class . "({$arguments})",
+            $this->compiler->generate($container->freeze()),
+        );
+        self::assertEquals(
+            $container->get(ServiceWithConstantDefaults::class),
+            Compile::container($configure)->get(ServiceWithConstantDefaults::class),
+        );
     }
 
     #[Test]

@@ -155,6 +155,54 @@ final class FiberTest extends TestCase
         $container->get(RequestContext::class);
     }
 
+    #[Test]
+    public function aFiberSeesEveryScopeItBeganAndTheOnesOfTheApplication(): void
+    {
+        $container = new Container();
+        $container->beginScope('application');
+
+        [$scopes] = self::interleave(static function () use ($container): array {
+            $container->beginScope('request');
+            $container->beginScope('transaction');
+
+            return $container->scopes->activeScopes();
+        });
+
+        self::assertSame(['request', 'transaction', 'application'], $scopes);
+        self::assertSame(['application'], $container->scopes->activeScopes());
+    }
+
+    #[Test]
+    public function fibersInOneScopeGetTheInstanceBuiltFirst(): void
+    {
+        $container = new Container();
+        $container->scoped(SuspendingService::class);
+        $container->beginScope('request');
+        $get = static fn(): mixed => $container->get(SuspendingService::class);
+
+        [$first, $second] = self::interleave($get, $get);
+
+        self::assertInstanceOf(SuspendingService::class, $first);
+        self::assertSame($first, $second);
+    }
+
+    #[Test]
+    public function aReplacedServiceIsForgottenByEveryFiber(): void
+    {
+        $container = new Container();
+        $container->scoped(RequestContext::class);
+
+        [$sameInstance] = self::interleave(static function () use ($container): bool {
+            $container->beginScope('request');
+            $before = $container->get(RequestContext::class);
+            $container->replace(RequestContext::class, RequestContext::class);
+
+            return $before === $container->get(RequestContext::class);
+        });
+
+        self::assertFalse($sameInstance);
+    }
+
     /** @param \Closure(Container): mixed $configure */
     private static function container(bool $compiled, \Closure $configure): Container
     {

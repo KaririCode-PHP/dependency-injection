@@ -28,6 +28,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -175,6 +176,65 @@ final class DirectResolutionTest extends TestCase
             self::assertSame(ExplodingService::class, $exception->serviceId);
             self::assertSame('constructor failure', $exception->getPrevious()?->getMessage());
         }
+    }
+
+    /** @return iterable<string, array{\Closure(Container): mixed|class-string, int}> */
+    public static function failuresAtRunTime(): iterable
+    {
+        yield 'the constructor throws' => [ExplodingService::class, 3112];
+        yield 'the factory throws' => [static fn(): never => throw new \RuntimeException('no connection'), 3113];
+        yield 'the factory asks for a missing service' => [static fn(Container $c): mixed => $c->get('missing'), 3115];
+    }
+
+    /** @param \Closure(Container): mixed|class-string $concrete */
+    #[Test]
+    #[DataProvider('failuresAtRunTime')]
+    public function aRunTimeServiceThatFailsIsNotBlamedOnTheCompiledOneThatNeedsIt(\Closure|string $concrete, int $code): void
+    {
+        $container = Compile::container(static function (Container $c): void {
+            $c->bind(LoggerInterface::class, static fn(): FileLogger => new FileLogger());
+            $c->bind(ReadonlyReport::class);
+        });
+        $container->bind(LoggerInterface::class, \is_string($concrete) ? $concrete : static fn(): mixed => $concrete($container));
+
+        try {
+            $container->get(ReadonlyReport::class);
+            self::fail('What it needs fails.');
+        } catch (ContainerException $exception) {
+            self::assertSame($code, $exception->getCode());
+            self::assertSame(LoggerInterface::class, $exception->serviceId);
+        }
+    }
+
+    #[Test]
+    public function aClassCompiledWithoutABindingIsReplacedAndGivenAtRunTimeToo(): void
+    {
+        $configure = static fn(Container $c) => $c->bind(ServiceWithObjectDefault::class);
+        $service = new SimpleService();
+
+        $given = Compile::container($configure);
+        $given->instance(SimpleService::class, $service);
+        self::assertSame($service, Resolve::typed($given, ServiceWithObjectDefault::class)->service);
+
+        $replaced = Compile::container($configure);
+        $replaced->replace(SimpleService::class, static fn(): SimpleService => $service);
+        self::assertSame($service, Resolve::typed($replaced, ServiceWithObjectDefault::class)->service);
+    }
+
+    #[Test]
+    public function aValueBehindADecoratedAliasIsLeftAsItIs(): void
+    {
+        $container = Compile::container(static function (Container $c): void {
+            $c->instance('app.logger', new FileLogger());
+            $c->bind(LoggerInterface::class, 'app.logger');
+            $c->decorate(LoggerInterface::class, CachingLogger::class);
+        });
+
+        $container->instance('app.logger', 'none');
+        self::assertSame('none', $container->get(LoggerInterface::class));
+
+        $container->instance('app.logger', new FileLogger());
+        self::assertInstanceOf(CachingLogger::class, $container->get(LoggerInterface::class));
     }
 
     #[Test]

@@ -74,7 +74,7 @@ final readonly class ParameterPlan
 
         // The longest of the relative names has six letters, and reflecting the declaring class costs more than the rest.
         return match (\strlen($name) > 6 ? null : strtolower($name)) {
-            'self', 'static' => $parameter->getDeclaringClass()?->getName(),
+            'self' => $parameter->getDeclaringClass()?->getName(),
             'parent' => ($parameter->getDeclaringClass()?->getParentClass() ?: null)?->getName(),
             default => $name,
         };
