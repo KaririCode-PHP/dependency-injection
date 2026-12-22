@@ -1,0 +1,27 @@
+{
+    "name": "kariricode/benchmark-application-nette",
+    "description": "The application of benchmarks/application on nette",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "nette/di": "3.2.9"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": [
+                "../../app/",
+                "../../build/modules/"
+            ]
+        },
+        "classmap": [
+            "NetteContainer.php"
+        ]
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

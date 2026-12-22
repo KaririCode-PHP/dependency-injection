@@ -1,0 +1,21 @@
+{
+    "name": "kariricode/benchmark-application-symfony",
+    "description": "The application of benchmarks/application on symfony",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "symfony/dependency-injection": "8.2.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": ["../../app/", "../../build/modules/"]
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

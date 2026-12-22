@@ -1,0 +1,115 @@
+# The application of benchmarks/application on every container. It is not a gate: it prints what it measured and keeps
+# the raw data. Four machines measure at the same time, so that one of them does not decide the result.
+name: Application benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      against:
+        description: Released tags to measure beside this branch
+        default: v5.3.1 v5.3.0
+  pull_request:
+    paths:
+      - benchmarks/application/**
+      - '!benchmarks/application/results/**'
+      - '!benchmarks/application/README.md'
+      - .github/workflows/benchmark.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AGAINST: ${{ inputs.against || 'v5.3.1 v5.3.0' }}
+
+jobs:
+  measure:
+    name: Rounds from ${{ matrix.first }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        first: [0, 6, 12, 18]
+    env:
+      BENCH_MACHINE: github-${{ matrix.first }}
+      WORKER_CPUS: 2,3
+      CLIENT_CPUS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The images, made only if every engine gives the same answers and the same objects
+        run: |
+          read -ra tags <<< "$AGAINST"
+          ./benchmarks/application/bench build "${tags[@]}"
+
+      - name: Six rounds, on processors of their own
+        run: |
+          lscpu --extended
+          ./benchmarks/application/bench run "$RUNNER_TEMP/results" 6 ${{ matrix.first }}
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: part-${{ matrix.first }}
+          path: ${{ runner.temp }}/results
+
+  count:
+    name: Instructions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The same images
+        run: |
+          read -ra tags <<< "$AGAINST"
+          ./benchmarks/application/bench build "${tags[@]}"
+
+      - name: Count one request of every engine
+        run: ./benchmarks/application/bench count "$RUNNER_TEMP/results"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: part-instructions
+          path: ${{ runner.temp }}/results
+
+  report:
+    name: Report
+    needs: [measure, count]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: none
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: part-*
+          path: parts
+
+      - name: Put the parts together and print the tables
+        run: |
+          mkdir results
+          cat parts/*/raw.jsonl | gzip -9 > results/raw.jsonl.gz
+          cp parts/part-instructions/instructions.jsonl results/
+          php benchmarks/application/src/report.php results | tee results/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: results
+          path: results

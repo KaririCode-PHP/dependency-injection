@@ -1,0 +1,5 @@
+build
+results
+engines/*/build
+engines/*/vendor
+engines/kariricode@*
