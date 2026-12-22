@@ -300,8 +300,8 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **45** | 4 969 lines |
-| tests | 91 | 31 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **45** | 4 970 lines |
+| tests | 93 | 31 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 
