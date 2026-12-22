@@ -13,8 +13,8 @@ use KaririCode\DependencyInjection\Core\Binding\ContextualBindingBuilder;
 use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
 use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
-use KaririCode\DependencyInjection\Core\Compiler\AutowiredDefinitions;
 use KaririCode\DependencyInjection\Core\Compiler\CompilationSource;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
 use KaririCode\DependencyInjection\Core\Compiler\FailureOrigin;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
@@ -114,6 +114,9 @@ final class Container implements BindableContainer, ContainerInterface
     /** @var array<string, bool> */
     private array $autowirable = [];
 
+    /** @var array<string, bool> id → whether its binding is not the one that was compiled */
+    private array $rebound = [];
+
     private bool $booted = false;
 
     public function __construct(
@@ -134,7 +137,7 @@ final class Container implements BindableContainer, ContainerInterface
         $container->compiled = $compiled;
         $compiled->configure($container);
 
-        if ($compiled instanceof AutowiredDefinitions && ! $events instanceof EventDispatcherInterface) {
+        if ($compiled instanceof CompiledBindings && ! $events instanceof EventDispatcherInterface) {
             $container->direct = ResolutionContext::direct(container: $container, builder: $container->builder, shared: $container->singletons);
         }
 
@@ -261,7 +264,7 @@ final class Container implements BindableContainer, ContainerInterface
     public function register(Binding $binding): void
     {
         $this->bindings->set($binding);
-        $this->bindAutowired($binding->id);
+        $this->rebindCompiled($binding);
     }
 
     /**
@@ -272,16 +275,14 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function replace(string $abstract, callable|string $concrete): void
     {
-        $existing = $this->bindings->find($abstract);
+        $existing = $this->bindings->find($abstract) ?? $this->compiledBinding($abstract);
         $normalised = $this->concreteFor($abstract, $concrete);
+        $binding = $existing instanceof Binding ? $existing->withConcrete($normalised) : new Binding($abstract, $normalised);
 
-        $this->bindings->replace(
-            $existing instanceof Binding ? $existing->withConcrete($normalised) : new Binding($abstract, $normalised),
-        );
-
+        $this->bindings->replace($binding);
         unset($this->singletons[$abstract]);
         $this->scopes->forget($abstract);
-        $this->bindAutowired($abstract);
+        $this->rebindCompiled($binding);
     }
 
     public function when(string $consumer): ContextualBindingBuilder
@@ -292,7 +293,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** Adds tags to a bound service; existing tags are kept. */
     public function tag(string $id, string ...$tags): void
     {
-        $binding = $this->bindings->find($id) ?? throw BindingException::tagWithoutBinding($id);
+        $binding = $this->bindings->find($id) ?? $this->compiledBinding($id) ?? throw BindingException::tagWithoutBinding($id);
 
         $this->bindings->replace($binding->withTags(...$binding->tags, ...array_values($tags)));
     }
@@ -483,7 +484,7 @@ final class Container implements BindableContainer, ContainerInterface
         return $value;
     }
 
-    /** instance() values and deferred providers come before a compiled definition, so compiled services must ask. */
+    /** What the container has at run time comes before a compiled definition, so compiled services must ask. */
     private function overrideCompiled(string $id): void
     {
         if ($this->compiled?->has($id)) {
@@ -493,10 +494,33 @@ final class Container implements BindableContainer, ContainerInterface
         $this->bindAutowired($id);
     }
 
+    /**
+     * A binding registered at run time takes the place of the compiled one,
+     * unless it says the same, as that of a provider that registers on every
+     * boot does.
+     */
+    private function rebindCompiled(Binding $binding): void
+    {
+        if (! $this->compiled instanceof CompiledDefinitions) {
+            return;
+        }
+
+        $this->rebound[$binding->id] = true !== $this->compiledBinding($binding->id)?->equals($binding);
+
+        if ($this->rebound[$binding->id]) {
+            $this->overrideCompiled($binding->id);
+        }
+    }
+
+    private function compiledBinding(string $id): ?Binding
+    {
+        return $this->compiled instanceof CompiledBindings ? $this->compiled->binding($id) : null;
+    }
+
     /** A class compiled without a binding gives way to one registered at run time. */
     private function bindAutowired(string $id): void
     {
-        if ($this->compiled instanceof AutowiredDefinitions && $this->compiled->autowires($id)) {
+        if ($this->compiled instanceof CompiledBindings && $this->compiled->autowires($id)) {
             $this->direct = null;
         }
     }
@@ -550,7 +574,7 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function resolveEntry(string $id): mixed
     {
-        if ($this->compiled instanceof CompiledDefinitions && $this->compiled->has($id)) {
+        if ($this->compiled instanceof CompiledDefinitions && ! ($this->rebound[$id] ?? false) && $this->compiled->has($id)) {
             return $this->resolveCompiled($this->compiled, $id);
         }
 
@@ -560,7 +584,7 @@ final class Container implements BindableContainer, ContainerInterface
             return $this->resolveBinding($binding);
         }
 
-        if ($this->compiled instanceof AutowiredDefinitions && $this->compiled->autowires($id)) {
+        if ($this->compiled instanceof CompiledBindings && $this->compiled->autowires($id)) {
             return $this->resolveCompiled($this->compiled, $id);
         }
 

@@ -150,4 +150,22 @@ final class BindingTest extends TestCase
 
         new Binding('service', '');
     }
+
+    #[Test]
+    public function equalBindingsRegisterTheSameServiceInTheSameWay(): void
+    {
+        $binding = new Binding('logger', FileLogger::class, tags: ['log']);
+
+        self::assertTrue($binding->equals(new Binding('logger', FileLogger::class, tags: ['log'])));
+
+        foreach ([
+            new Binding('other', FileLogger::class, tags: ['log']),
+            new Binding('logger', CustomLogger::class, tags: ['log']),
+            new Binding('logger', FileLogger::class, tags: []),
+            new Binding('logger', FileLogger::class, lazy: true, tags: ['log']),
+            $binding->asSingleton(),
+        ] as $other) {
+            self::assertFalse($binding->equals($other));
+        }
+    }
 }

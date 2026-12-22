@@ -16,8 +16,10 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   now in `require-dev`.
 - `IncompleteGraphException` (3134, `DiCode::IncompleteGraph`) and
   `CompilationSource::$provided` and `resolves()`.
-- `AutowiredDefinitions`: compiled definitions build the classes without a
-  binding that bound services need, which used reflection on every request.
+- `CompiledBindings`: compiled definitions build the classes without a
+  binding that bound services need, which used reflection on every request,
+  and give the binding that each service was compiled from.
+- `Binding::equals()`.
 - Fibers share a container (ADR-013): a service that another Fiber is
   building is not a cycle, the first shared service built is the one every
   Fiber gets, and each Fiber has the scopes it began.
@@ -58,6 +60,9 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   without DI attributes registers nothing, where it raised 3161.
 - A decorator class listed twice in a batch is refused, where it wrapped the
   service twice.
+- `bind()` and `replace()` on a service that was compiled take its place. They
+  were ignored without a word after `fromCompiled()`. `replace()` keeps the
+  scope, and `tag()` accepts a compiled service.
 - A constructor default that names a private or protected constant is compiled
   as its value. The generated code named the constant and failed when the
   service was requested.

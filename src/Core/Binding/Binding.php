@@ -70,6 +70,17 @@ final readonly class Binding
         }
     }
 
+    /**
+     * Whether both register the same service in the same way.
+     *
+     * @since 5.2.0
+     */
+    public function equals(self $other): bool
+    {
+        return [$this->id, $this->concrete, $this->scope, $this->scopeName, $this->lazy, $this->tags]
+            === [$other->id, $other->concrete, $other->scope, $other->scopeName, $other->lazy, $other->tags];
+    }
+
     // ── Immutable transformations ────────────────────────────────────────
 
     public function asSingleton(): self

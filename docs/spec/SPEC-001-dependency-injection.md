@@ -95,7 +95,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ### 3.3 Compiled definitions
 
-`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`. `AutowiredDefinitions` adds `autowires()`: the classes without a binding that were compiled because a bound service needs them (ADR-013).
+`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`. `CompiledBindings` adds `binding()`, the binding that a service was compiled from, and `autowires()`, the classes without a binding that were compiled because a bound service needs them (ADR-013).
 
 ### 3.4 Events (PSR-14)
 
@@ -291,7 +291,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 9 | `AskedServices`, `AutowiredDefinitions`, `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `FailureOrigin`, `GraphCheck`, `ResolutionContext`, `ServiceCode` |
+| Core/Compiler/ | 9 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ContainerCompiler`, `FailureOrigin`, `GraphCheck`, `ResolutionContext`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 11 | `DependencyInjectionException` (interface), `DiCode` and nine exceptions |
@@ -300,7 +300,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **45** | 4 970 lines |
+| **src** | **45** | 5 047 lines |
 | tests | 93 | 31 test classes (unit, integration, conformance), fixtures, support |
 
 ---

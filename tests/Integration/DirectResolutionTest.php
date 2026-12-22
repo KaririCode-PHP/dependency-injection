@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Tests\Integration;
 
+use KaririCode\DependencyInjection\Core\Binding\Binding;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
 use KaririCode\DependencyInjection\Exception\ContainerException;
@@ -219,6 +222,62 @@ final class DirectResolutionTest extends TestCase
         $replaced = Compile::container($configure);
         $replaced->replace(SimpleService::class, static fn(): SimpleService => $service);
         self::assertSame($service, Resolve::typed($replaced, ServiceWithObjectDefault::class)->service);
+    }
+
+    #[Test]
+    public function whatIsReplacedAtRunTimeTakesThePlaceOfWhatWasCompiledAndKeepsItsScope(): void
+    {
+        $container = self::report();
+        $container->replace(LoggerInterface::class, CustomLogger::class);
+
+        $logger = $container->get(LoggerInterface::class);
+
+        self::assertInstanceOf(CustomLogger::class, $logger);
+        self::assertSame($logger, $container->get(LoggerInterface::class));
+        self::assertSame($logger, Resolve::typed($container, ReadonlyReport::class)->logger);
+
+        $container->replace(LoggerInterface::class, FileLogger::class);
+
+        self::assertInstanceOf(FileLogger::class, Resolve::typed($container, ReadonlyReport::class)->logger);
+    }
+
+    #[Test]
+    public function aBindingRegisteredAgainAtRunTimeIsTheCompiledOneOnlyWhenItSaysTheSame(): void
+    {
+        $same = self::report();
+        $same->singleton(LoggerInterface::class, FileLogger::class);
+        $other = self::report();
+        $other->bind(LoggerInterface::class, CustomLogger::class);
+
+        self::assertInstanceOf(FileLogger::class, Resolve::typed($same, ReadonlyReport::class)->logger);
+        self::assertSame($same->get(LoggerInterface::class), $same->get(LoggerInterface::class));
+        self::assertInstanceOf(CustomLogger::class, Resolve::typed($other, ReadonlyReport::class)->logger);
+        self::assertNotSame($other->get(LoggerInterface::class), $other->get(LoggerInterface::class));
+    }
+
+    #[Test]
+    public function aCompiledServiceTakesATagAtRunTime(): void
+    {
+        $container = self::report();
+        $container->tag(LoggerInterface::class, 'late');
+
+        self::assertSame([$container->get(LoggerInterface::class)], $container->tagged('late'));
+    }
+
+    #[Test]
+    public function compiledDefinitionsSayWhatTheyWereCompiledFrom(): void
+    {
+        $source = new Container();
+        $source->register(new Binding(id: 'cache', concrete: RedisCache::class, scope: Scope::Scoped, scopeName: 'request', lazy: true, tags: ['store', 'fast']));
+        $source->bind(LoggerInterface::class, FileLogger::class);
+        $definitions = Compile::definitions($source);
+
+        self::assertInstanceOf(CompiledBindings::class, $definitions);
+        self::assertEquals($source->bindings->all(), [
+            'cache' => $definitions->binding('cache'),
+            LoggerInterface::class => $definitions->binding(LoggerInterface::class),
+        ]);
+        self::assertNull($definitions->binding('missing'));
     }
 
     #[Test]

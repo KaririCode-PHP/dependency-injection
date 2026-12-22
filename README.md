@@ -184,7 +184,7 @@ A request that boots the compiled container and builds 60 shared services takes 
 
 - `lazy()` takes only instantiable user-defined classes: a factory or a pre-built instance cannot be lazy ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
-- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)).
+- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
 - Fibers may share a container: a scope belongs to the Fiber that began it, and two of them may each run the constructor of a shared service that suspends, though both get the same object. A Swoole coroutine is not a Fiber: build the shared services before sharing the container ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
 - There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 

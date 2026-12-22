@@ -20,6 +20,9 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/benchmarks/competition/graph.php';
 
 gc_disable();
+// A change of any generated line made the JIT choose other traces and moved
+// its count by 58%, so this lane counts the interpreter in both modes.
+ini_set('opcache.jit', 'off');
 
 const LANE_REQUESTS = 10;
 
