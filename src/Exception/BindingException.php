@@ -224,6 +224,16 @@ final class BindingException extends ConfigurationFailure implements DependencyI
         return $invalid;
     }
 
+    /** One batch of attributed classes that lists the decorator class again. */
+    public static function decoratorListedTwice(string $decorator, string $serviceId): self
+    {
+        $invalid = new self(DiCode::InvalidDecorator, "Invalid decorator '{$decorator}': the batch lists it twice, which would wrap '{$serviceId}' in it twice.");
+        $invalid->decorator = $decorator;
+        $invalid->serviceId = $serviceId;
+
+        return $invalid;
+    }
+
     public static function tagWithoutBinding(string $id): self
     {
         $missing = new self(DiCode::NotBound, "Cannot tag '{$id}': no binding is registered for it.");

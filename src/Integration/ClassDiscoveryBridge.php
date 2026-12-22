@@ -11,28 +11,38 @@ use KaririCode\DependencyInjection\Attribute\Singleton;
 use KaririCode\DependencyInjection\Attribute\Tagged;
 use KaririCode\DependencyInjection\Attribute\Transient;
 use KaririCode\DependencyInjection\Core\Binding\Binding;
+use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
+use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\AttributeException;
+use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
 
 /**
  * Registers services declared with DI attributes, from class names or from
  * kariricode/class-discovery metadata (duck-typed: a public string `name` or
  * `className` property), so the discovery package stays optional.
  *
- * Preconditions: exactly one lifecycle attribute per class (3160); #[Lazy] and
- * #[Tagged] need one (3162); unknown classes are rejected (3161). #[Decorator]
- * registers even without a lifecycle attribute.
+ * Preconditions: every entry names a type (3163) that exists (3161). A type
+ * without DI attributes registers nothing, so the result of a whole scan,
+ * interfaces and traits included, is a valid batch. A service has one
+ * lifecycle attribute (3160), which #[Lazy] and #[Tagged] need (3162), and is
+ * instantiable (3101); its id is free in the container and in the batch
+ * (3100). #[Decorator] registers even without a lifecycle attribute, and the
+ * batch lists its class once (3106).
  *
  * Thread-safety: stateless; used during boot.
  *
- * Side effects: registers bindings and decorators on the container.
+ * Side effects: registers bindings and decorators on the container, all of a
+ * batch or none: the batch is checked whole before the container changes.
  *
  * Example:
  *
- *     new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class, CachingLogger::class]);
+ *     $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, ['src/']);
+ *     new ClassDiscoveryBridge($container)->registerFromMetadata($found->getClasses());
  *
- * References: Spec V4.3.3 §29 (optional ecosystem integration).
+ * References: Spec V4.3.3 §29 (optional ecosystem integration); ADR-011.
  *
  * @since 4.0.0
  *
@@ -40,6 +50,14 @@ use KaririCode\DependencyInjection\Exception\AttributeException;
  */
 final readonly class ClassDiscoveryBridge
 {
+    /**
+     * The class attributes read here. A scan filtered by them returns every
+     * class this bridge registers, and no other class is loaded (ADR-011).
+     *
+     * @since 5.2.0
+     */
+    public const array ATTRIBUTES = [...self::LIFECYCLE_ATTRIBUTES, Decorator::class, Lazy::class, Tagged::class];
+
     private const array LIFECYCLE_ATTRIBUTES = [Singleton::class, Scoped::class, Transient::class];
 
     public function __construct(
@@ -48,50 +66,138 @@ final readonly class ClassDiscoveryBridge
 
     /**
      * @param iterable<string|object> $classes Class names or discovery metadata objects.
+     *
+     * @throws AttributeException|BindingException|UnnamedMetadataException when an entry is refused; the container is unchanged
      */
     public function registerFromMetadata(iterable $classes): void
     {
-        foreach ($classes as $entry) {
-            $class = $this->classNameOf($entry);
+        $classNames = [];
 
-            if (null !== $class) {
-                $this->registerClass($class);
-            }
+        foreach ($classes as $entry) {
+            $classNames[] = $this->classNameOf($entry);
         }
+
+        $this->registerFromClassNames($classNames);
     }
 
-    /** @param list<string> $classNames */
+    /**
+     * @param list<string> $classNames
+     *
+     * @throws AttributeException|BindingException when a class is refused; the container is unchanged
+     */
     public function registerFromClassNames(array $classNames): void
     {
+        $bindings = new BindingRegistry();
+        $decorators = [];
+
         foreach ($classNames as $class) {
-            $this->registerClass($class);
+            $reflector = $this->reflect($class);
+            $name = $reflector->getName();
+            $decorator = $this->decoratorOf($reflector);
+
+            if ($decorator instanceof Decorator) {
+                $decorators[$name] = isset($decorators[$name])
+                    ? throw BindingException::decoratorListedTwice($name, $decorator->decorates)
+                    : $decorator;
+            }
+
+            foreach ($this->bindingsOf($reflector) as $binding) {
+                $this->assertRegistrable($binding->id);
+                $bindings->set($binding);
+            }
+        }
+
+        // The whole batch passed the checks of the calls below. Decorators go
+        // first: a frozen container refuses the first one, before any change.
+        foreach ($decorators as $class => $decorator) {
+            $this->container->decorate(serviceId: $decorator->decorates, decoratorClass: $class, priority: $decorator->priority);
+        }
+
+        foreach ($bindings->all() as $binding) {
+            $this->container->register($binding);
         }
     }
 
     // ── Internals ────────────────────────────────────────────────────────
 
-    private function registerClass(string $class): void
+    /** @return \ReflectionClass<object> */
+    private function reflect(string $class): \ReflectionClass
     {
-        if (! class_exists($class)) {
+        if (! class_exists($class) && ! interface_exists($class) && ! trait_exists($class)) {
             throw AttributeException::classNotFound($class);
         }
 
-        $reflector = new \ReflectionClass($class);
+        return new \ReflectionClass($class);
+    }
 
-        foreach ($reflector->getAttributes(Decorator::class) as $attribute) {
-            $decorator = $attribute->newInstance();
-            $this->container->decorate(serviceId: $decorator->decorates, decoratorClass: $reflector->getName(), priority: $decorator->priority);
+    /** @param \ReflectionClass<object> $reflector */
+    private function decoratorOf(\ReflectionClass $reflector): ?Decorator
+    {
+        $attribute = $reflector->getAttributes(Decorator::class)[0] ?? null;
+
+        if (null === $attribute) {
+            return null;
         }
 
+        $decorator = $attribute->newInstance();
+        // A registry of its own applies the rules of decorate() (3106) and leaves the container alone.
+        new DecoratorRegistry()->register(serviceId: $decorator->decorates, decoratorClass: $reflector->getName());
+
+        return $decorator;
+    }
+
+    /**
+     * @param \ReflectionClass<object> $reflector
+     *
+     * @return list<Binding> The service, then its class name as an alias when the id is not a type.
+     */
+    private function bindingsOf(\ReflectionClass $reflector): array
+    {
         $lifecycle = $this->lifecycleOf($reflector);
 
         if (null === $lifecycle) {
             $this->assertNoOrphans($reflector);
 
-            return;
+            return [];
         }
 
-        $this->registerLifecycle($reflector, $lifecycle);
+        $name = $reflector->getName();
+        $id = $lifecycle->id ?? $name;
+
+        // Binding reads the name of an interface or a trait as an alias, so it would accept one here.
+        if (! $reflector->isInstantiable()) {
+            throw BindingException::concreteNotInstantiable($id, $name);
+        }
+
+        $service = new Binding(
+            id: $id,
+            concrete: $name,
+            scope: match (true) {
+                $lifecycle instanceof Singleton => Scope::Singleton,
+                $lifecycle instanceof Scoped => Scope::Scoped,
+                default => Scope::Transient,
+            },
+            scopeName: $lifecycle instanceof Scoped ? $lifecycle->scope : null,
+            lazy: [] !== $reflector->getAttributes(Lazy::class),
+            tags: array_map(
+                static fn(\ReflectionAttribute $tagged): string => $tagged->newInstance()->tag,
+                $reflector->getAttributes(Tagged::class),
+            ),
+        );
+
+        return class_exists($id) || interface_exists($id) ? [$service] : [$service, new Binding($name, $id)];
+    }
+
+    /** Asks what register() would refuse, before the container changes. */
+    private function assertRegistrable(string $id): void
+    {
+        if ($this->container->bindings->isFrozen()) {
+            throw BindingException::frozenContainer($id);
+        }
+
+        if ($this->container->bindings->has($id)) {
+            throw BindingException::duplicateBinding($id);
+        }
     }
 
     /** @param \ReflectionClass<object> $reflector */
@@ -118,33 +224,6 @@ final readonly class ClassDiscoveryBridge
     }
 
     /** @param \ReflectionClass<object> $reflector */
-    private function registerLifecycle(\ReflectionClass $reflector, Singleton|Scoped|Transient $lifecycle): void
-    {
-        $name = $reflector->getName();
-        $id = $lifecycle->id ?? $name;
-
-        $this->container->register(new Binding(
-            id: $id,
-            concrete: $name,
-            scope: match (true) {
-                $lifecycle instanceof Singleton => Scope::Singleton,
-                $lifecycle instanceof Scoped => Scope::Scoped,
-                default => Scope::Transient,
-            },
-            scopeName: $lifecycle instanceof Scoped ? $lifecycle->scope : null,
-            lazy: [] !== $reflector->getAttributes(Lazy::class),
-            tags: array_map(
-                static fn(\ReflectionAttribute $tagged): string => $tagged->newInstance()->tag,
-                $reflector->getAttributes(Tagged::class),
-            ),
-        ));
-
-        if ($id !== $name && ! class_exists($id) && ! interface_exists($id)) {
-            $this->container->register(new Binding($name, $id));
-        }
-    }
-
-    /** @param \ReflectionClass<object> $reflector */
     private function assertNoOrphans(\ReflectionClass $reflector): void
     {
         foreach ([Lazy::class => 'Lazy', Tagged::class => 'Tagged'] as $attribute => $label) {
@@ -154,7 +233,7 @@ final readonly class ClassDiscoveryBridge
         }
     }
 
-    private function classNameOf(string|object $entry): ?string
+    private function classNameOf(string|object $entry): string
     {
         if (\is_string($entry)) {
             return $entry;
@@ -168,6 +247,6 @@ final readonly class ClassDiscoveryBridge
             }
         }
 
-        return null;
+        throw UnnamedMetadataException::ofType(get_debug_type($entry));
     }
 }

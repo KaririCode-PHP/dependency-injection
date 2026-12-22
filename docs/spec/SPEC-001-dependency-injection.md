@@ -98,6 +98,10 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 `ServiceResolved(string $id, int $nanoseconds)` and `ResolutionFailed(string $id, int $code, class-string $exception)`; no message is carried (E-047). Without a dispatcher nothing is measured (ADR-006).
 
+### 3.5 `ClassDiscoveryBridge`
+
+`registerFromClassNames(list<string>)` and `registerFromMetadata(iterable<string|object>)` register what the DI attributes of each class declare; a metadata object gives its class in a public string `name` or `className`. A call registers the whole batch or nothing: every class is checked against the container and the rest of the batch before the container changes. A type without DI attributes registers nothing. `ATTRIBUTES` lists the class attributes the bridge reads, for a filtered scan (ADR-011).
+
 ---
 
 ## 4. Binding Model
@@ -144,7 +148,7 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 | 3103 | `InterfaceWithoutConcrete` | `BindingException::interfaceWithoutConcrete` | Configuration |
 | 3104 | `IncompleteContextualBinding` | `BindingException::incompleteContextualBinding` | Configuration |
 | 3105 | `InvalidScope` | `BindingException::scopeNameMissing`, `scopeNameOnUnscoped` | Configuration |
-| 3106 | `InvalidDecorator` | `BindingException::decoratorNotFound`, `decoratorNotInstantiable`, `decoratorWithoutInner` | Configuration |
+| 3106 | `InvalidDecorator` | `BindingException::decoratorNotFound`, `decoratorNotInstantiable`, `decoratorWithoutInner`, `decoratorListedTwice` | Configuration |
 | 3107 | `NotBound` | `BindingException::tagWithoutBinding` | Configuration |
 | 3110 | `ServiceNotFound` | `NotFoundException::serviceNotFound` | NotFound (+ PSR-11 NotFoundExceptionInterface) |
 | 3111 | `ParameterNotResolvable` | `ContainerException::parameterNotResolvable` | ContainerFailure |
@@ -162,10 +166,11 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 | 3160 | `ConflictingLifecycle` | `AttributeException::conflictingLifecycle` | Configuration |
 | 3161 | `AttributedClassNotFound` | `AttributeException::classNotFound` | Configuration |
 | 3162 | `MissingLifecycle` | `AttributeException::missingLifecycle` | Configuration |
+| 3163 | `UnnamedMetadata` | `UnnamedMetadataException::ofType` | Configuration |
 
 The seven named constructors of 5.0.0 that take a text — `BindingException::invalidConcrete`, `invalidScope`, `invalidDecorator` and `notBound`, `CompilationException::writeFailed`, `unresolvableService` and `invalidGeneratedCode` — are deprecated and go in 6.0.0, which gives each failure its own class (ADR-010).
 
-3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3163–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
+3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3164–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
 
 ---
 
@@ -280,14 +285,14 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 | Core/Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
-| Exception/ | 9 | `DependencyInjectionException` (interface), `DiCode` and seven exceptions |
+| Exception/ | 10 | `DependencyInjectionException` (interface), `DiCode` and eight exceptions |
 | Integration/ | 1 | `ClassDiscoveryBridge` |
 | Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **37** | 3 633 lines |
-| tests | 66 | 22 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **38** | 4 191 lines |
+| tests | 81 | 28 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 
