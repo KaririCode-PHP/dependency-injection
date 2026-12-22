@@ -11,7 +11,6 @@ use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
 use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
 use KaririCode\DependencyInjection\Exception\CompilationException;
-use Psr\Container\ContainerInterface;
 
 /**
  * Turns a frozen service graph into a PHP class implementing
@@ -167,6 +166,7 @@ final class ContainerCompiler
     ): string {
         $this->assertClassName($className);
         $this->assertNamespace($namespace);
+        new GraphCheck($source)->run();
 
         $bindings = array_values($source->bindings->all());
         usort($bindings, static fn(Binding $a, Binding $b): int => strcmp($a->id, $b->id));
@@ -311,21 +311,12 @@ final class ContainerCompiler
         $id = var_export($type, true);
 
         if (! $parameter->optional && ! $parameter->nullable) {
-            return $this->resolvableAtCompileTime($type, $source) ? "\$c->get({$id})" : null;
+            return $source->resolves($type) ? "\$c->get({$id})" : null;
         }
 
         $fallback = $parameter->optional ? $this->exportDefault($parameter) : 'null';
 
         return null === $fallback ? null : "(\$c->has({$id}) ? \$c->get({$id}) : {$fallback})";
-    }
-
-    private function resolvableAtCompileTime(string $type, CompilationSource $source): bool
-    {
-        if ($source->bindings->has($type) || Container::class === $type || ContainerInterface::class === $type) {
-            return true;
-        }
-
-        return class_exists($type) && new \ReflectionClass($type)->isInstantiable();
     }
 
     // ── Value export ─────────────────────────────────────────────────────

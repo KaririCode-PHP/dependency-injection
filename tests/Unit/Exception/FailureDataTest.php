@@ -9,6 +9,7 @@ use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
 use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
@@ -54,6 +55,8 @@ final class FailureDataTest extends TestCase
             'classNotFound' => [static fn(): \Throwable => AttributeException::classNotFound('Cache'), 3161, '[DI_3161] Cannot register \'Cache\': class does not exist.', ['class' => 'Cache']],
             'missingLifecycle' => [static fn(): \Throwable => AttributeException::missingLifecycle('Cache', 'Provides'), 3162, '[DI_3162] \'Cache\' uses #[Provides] without #[Singleton], #[Scoped] or #[Transient].', ['class' => 'Cache', 'attribute' => 'Provides']],
             'ofType' => [static fn(): \Throwable => UnnamedMetadataException::ofType('stdClass'), 3163, '[DI_3163] Cannot register an entry of type \'stdClass\': it has no public string $name or $className.', ['type' => 'stdClass']],
+            'missingService' => [static fn(): \Throwable => IncompleteGraphException::missingService('cache', 'report'), 3134, '[DI_3134] Cannot compile \'report\': it needs \'cache\', which nothing provides.', ['serviceId' => 'cache', 'consumer' => 'report']],
+            'missingArgument' => [static fn(): \Throwable => IncompleteGraphException::missingArgument(id: 'mailer', class: 'SmtpMailer', parameter: 'dsn'), 3134, '[DI_3134] Cannot compile \'mailer\': nothing provides $dsn of SmtpMailer.', ['serviceId' => 'mailer', 'consumer' => 'SmtpMailer', 'parameter' => 'dsn']],
             'parameterNotResolvable' => [static fn(): \Throwable => ContainerException::parameterNotResolvable('Mailer', 'transport'), 3111, '[DI_3111] Cannot resolve parameter \'$transport\' of \'Mailer\'.', ['consumer' => 'Mailer', 'parameter' => 'transport']],
             'resolutionFailed' => [static fn(): \Throwable => ContainerException::resolutionFailed('cache', new \RuntimeException('secret')), 3112, '[DI_3112] Failed to resolve \'cache\': RuntimeException raised.', ['serviceId' => 'cache']],
             'factoryError' => [static fn(): \Throwable => ContainerException::factoryError('cache', new \LogicException('secret')), 3113, '[DI_3113] Factory for \'cache\' failed: LogicException raised.', ['serviceId' => 'cache']],

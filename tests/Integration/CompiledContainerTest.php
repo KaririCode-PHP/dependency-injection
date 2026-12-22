@@ -162,12 +162,19 @@ final class CompiledContainerTest extends TestCase
     }
 
     #[Test]
-    public function cyclesInCompiledCodeAreDetected(): void
+    public function aCycleThroughAFactoryIsDetectedAtRunTime(): void
     {
-        $container = $this->compiled(static function (Container $c): void {
+        $factory = static function (Container $c): ServiceB {
+            $a = $c->get(ServiceA::class);
+            self::assertInstanceOf(ServiceA::class, $a);
+
+            return new ServiceB($a);
+        };
+        $container = $this->compiled(static function (Container $c) use ($factory): void {
             $c->bind(ServiceA::class);
-            $c->bind(ServiceB::class);
+            $c->bind(ServiceB::class, $factory);
         });
+        $container->bind(ServiceB::class, $factory);
 
         $this->expectException(CircularDependencyException::class);
 

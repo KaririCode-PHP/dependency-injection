@@ -68,6 +68,7 @@ enum DiCode: int implements ErrorCode
     case InvalidCompiledClassName = 3131;
     case UncompilableService = 3132;
     case InvalidGeneratedCode = 3133;
+    case IncompleteGraph = 3134;
     case CircularDependency = 3150;
     case ConflictingLifecycle = 3160;
     case AttributedClassNotFound = 3161;

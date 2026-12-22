@@ -14,10 +14,15 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 - `tests/Integration/ClassDiscoveryTest.php`: discovery, bridge, container
   and compiled container with the released `kariricode/class-discovery`,
   now in `require-dev`.
-- ADR-011.
+- `IncompleteGraphException` (3134, `DiCode::IncompleteGraph`) and
+  `CompilationSource::$provided` and `resolves()`.
+- ADR-011, ADR-012.
 
 ### Changed
 
+- `ContainerCompiler` checks the graph before it generates code (ADR-012): a
+  cycle raises 3150, and a dependency that nothing provides raises 3134.
+  Both used to compile and fail when the service was requested.
 - `ClassDiscoveryBridge::registerFromMetadata()` refuses an entry without a
   class name (3163), which it used to skip.
 - A lifecycle attribute on an interface or a trait raises 3101, the type is
