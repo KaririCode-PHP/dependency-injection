@@ -9,7 +9,7 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
     │                                          └── One rule per constructor, typed data (ADR-010)
     ├── Discovered services as one batch (ADR-011)
     ├── Graph checked before compiling (ADR-012)
-    ├── Direct compiled services and Fibers (ADR-013)
+    ├── Direct compiled services and Fibers (ADR-013), built in place (ADR-015)
     ├── Container of an application (ADR-014)
     └── Delivery: gates and supply chain (ADR-007), toolchain (ADR-008)
 ```
@@ -31,5 +31,6 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-012](adr/ADR-012-graph-checked-before-compiling.md) | The graph is checked before it is compiled |
 | [ADR-013](adr/ADR-013-direct-compiled-services-and-fibers.md) | Compiled services build each other, and Fibers share a container |
 | [ADR-014](adr/ADR-014-the-container-of-an-application.md) | The container of an application: scanned, or compiled by container:compile |
-| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.2.0 against Specification 4.8.1 |
+| [ADR-015](adr/ADR-015-compiled-services-are-built-in-place.md) | Compiled services are built in place, and a boot creates what a request uses |
+| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1, with the version they belong to |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |
