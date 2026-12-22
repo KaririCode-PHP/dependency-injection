@@ -155,7 +155,7 @@ final class Container implements BindableContainer, ContainerInterface
         try {
             // Compiled services have no cycle between them (ADR-012), so the first one enters without a mark. A
             // constructor that holds the container can close one: what it asks for passes the guard of resolve().
-            if (null === $this->entered && null !== $this->direct && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
+            if (null !== $this->direct && null === $this->entered && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
                 $this->entered = $id;
 
                 try {
@@ -651,16 +651,18 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if (ConcreteKind::Alias === $binding->kind) {
-            return $this->get($concrete);
+            return $this->singletons[$concrete] ?? $this->get($concrete);
         }
 
         /** @var class-string $concrete the analysers cannot tie the kind of a binding to the type of its concrete; Binding validates a ClassName at construction (E-077) */
-        return $binding->lazy ? $this->builder()->lazy($concrete, $this) : $this->builder()->build($concrete, $this);
+        $this->builder ??= new InstanceBuilder();
+
+        return $binding->lazy ? $this->builder->lazy($concrete, $this) : $this->builder->build($concrete, $this);
     }
 
     private function decorated(string $id, mixed $instance): mixed
     {
-        return null === $this->builder ? $instance : $this->builder->decorate(id: $id, instance: $instance, container: $this);
+        return null === $this->builder?->decorators ? $instance : $this->builder->decorate(id: $id, instance: $instance, container: $this);
     }
 
     private function builder(): InstanceBuilder

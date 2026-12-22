@@ -35,8 +35,10 @@ use Psr\Container\ContainerInterface;
 final class InstanceBuilder
 {
     // Each is created when something needs it: a compiled container seldom does (ADR-015).
+
+    /** Null while nothing was decorated, which the container asks before each service it gives. */
+    public private(set) ?DecoratorRegistry $decorators = null;
     private ?ContextualBindingRegistry $contextual = null;
-    private ?DecoratorRegistry $decorators = null;
     private ?AutoWiringResolver $resolver = null;
     private ?LazyFactory $lazyFactory = null;
 
