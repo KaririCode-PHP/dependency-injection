@@ -3,19 +3,19 @@
     "php_version": "8.4.28",
     "lanes": {
         "compiled-container/jit": {
-            "instructions": 4215084,
+            "instructions": 43027252,
             "ratio": null
         },
         "compiled-container/opcache": {
-            "instructions": 1680419,
+            "instructions": 50413963,
             "ratio": null
         },
         "dependency-injection/jit": {
-            "instructions": 18723447,
+            "instructions": 18723487,
             "ratio": null
         },
         "dependency-injection/opcache": {
-            "instructions": 30296274,
+            "instructions": 30296838,
             "ratio": null
         }
     }
