@@ -93,13 +93,13 @@ final class InPlaceTest extends TestCase
                 private function service3($c, &$s): mixed
                 {
                     $service = new \Graph(
-                        $s['Before'] ?? ($s['Before'] = new \Before(
-                            $s['LoggerInterface'] ?? ($s['LoggerInterface'] = new \FileLogger()),
-                        )),
-                        $s['Hooked'] ?? ($s['Hooked'] = new \Hooked($s['Container'] ?? $c->get('Container'), $s['Hook'] ?? $c->get('Hook'))),
-                        $s['After'] ?? ($s['After'] = new \After(
-                            $s['LoggerInterface'] ?? ($s['LoggerInterface'] = new \FileLogger()),
-                        )),
+                        $s['Before'] ??= new \Before(
+                            $s['LoggerInterface'] ??= new \FileLogger(),
+                        ),
+                        $s['Hooked'] ??= new \Hooked($s['Container'] ?? $c->get('Container'), $s['Hook'] ?? $c->get('Hook')),
+                        $s['After'] ??= new \After(
+                            $s['LoggerInterface'] ??= new \FileLogger(),
+                        ),
                     );
 
                     return $c->direct ? $service : $c->decorate('Graph', $service);
@@ -107,6 +107,22 @@ final class InPlaceTest extends TestCase
             PHP;
 
         self::assertStringContainsString($method, (string) preg_replace('/KaririCode(\\\\+\w+)+\\\\+(?=\w)/', '', $code));
+    }
+
+    /** After a constructor that may have changed the container, it is asked again; after one that only promotes, it is not. */
+    #[Test]
+    public function whatIsNotSharedAsksTheContextOnlyWhenCodeMayHaveRun(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->bind(LoggerInterface::class, FileLogger::class);
+
+            foreach ([Before::class, Hooked::class, After::class, Graph::class] as $class) {
+                $c->bind($class);
+            }
+        });
+
+        self::assertStringContainsString('($c->direct ? new \\' . Before::class . "(\n                new \\" . FileLogger::class . '(),', $code);
+        self::assertStringContainsString('($c->direct ? (null === ($t = new \\' . Hooked::class, $code);
     }
 
     #[Test]

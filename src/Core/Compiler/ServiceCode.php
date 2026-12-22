@@ -60,10 +60,16 @@ final class ServiceCode
     /** @var array<string, float> */
     private array $sizes = [];
 
+    /** @var array<string, bool> Class → whether building it runs code of its own. */
+    private array $runsCode = [];
+
     // Of the method being written: how deep it is, how deep it may go, and where it finds the shared services.
     private int $level = 0;
     private int $deepest = 0;
     private string $shared = '$s';
+
+    /** Whether the context is known to be direct at this point of the method: it was asked, and only generated code ran since. */
+    private bool $direct = false;
 
     /**
      * @param array<string, Binding>      $bindings The compiled services by id.
@@ -117,9 +123,9 @@ final class ServiceCode
         }
 
         $this->code[$binding->id] = '';
-        $caller = [$this->level, $this->deepest, $this->shared];
+        $caller = [$this->level, $this->deepest, $this->shared, $this->direct];
         $this->code[$binding->id] = $this->method($binding);
-        [$this->level, $this->deepest, $this->shared] = $caller;
+        [$this->level, $this->deepest, $this->shared, $this->direct] = $caller;
     }
 
     private function method(Binding $binding): string
@@ -133,6 +139,7 @@ final class ServiceCode
         $this->deepest = $called || $scoped ? 0 : self::DEPTH;
         // A closure would copy the array that $s refers to.
         $this->shared = $scoped ? '$c->shared' : '$s';
+        $this->direct = false;
 
         $body = match ($binding->scope) {
             Scope::Transient => $this->transient($binding),
@@ -223,8 +230,15 @@ final class ServiceCode
         }
 
         $arguments = $this->arguments($concrete);
+        $this->direct = $this->direct && null !== $arguments && ! $this->runsCode($concrete);
 
         return null === $arguments ? "\$c->autowire({$class}::class)" : $this->construction($class, $arguments);
+    }
+
+    /** @param class-string $class */
+    private function runsCode(string $class): bool
+    {
+        return $this->runsCode[$class] ??= new ConstructorBody(new \ReflectionClass($class))->runsCode();
     }
 
     /**
@@ -255,16 +269,33 @@ final class ServiceCode
         $binding = $this->bindings[$id] ?? null;
 
         if (null === $binding) {
+            $this->direct = false;
+
             return "{$this->shared}[{$key}] ?? \$c->get({$key})";
         }
 
-        $build = $this->inPlace($binding) ?? $this->call($binding);
+        if ($this->direct || (Scope::Singleton === $binding->scope && ! $nullable)) {
+            return $this->taken($binding);
+        }
 
-        return match (true) {
-            Scope::Singleton !== $binding->scope => "(\$c->direct ? {$build} : \$c->get({$key}))",
-            $nullable => "(\$c->direct ? {$this->shared}[{$key}] ?? {$build} : \$c->get({$key}))",
-            default => "{$this->shared}[{$key}] ?? {$build}",
-        };
+        $this->direct = true;
+        $code = $this->taken($binding);
+        $this->direct = false;
+
+        return "(\$c->direct ? {$code} : \$c->get({$key}))";
+    }
+
+    /** The code that takes a compiled service: the shared one, or one that is built here, in place or with a call. */
+    private function taken(Binding $binding): string
+    {
+        $place = $this->inPlace($binding);
+        $build = $place ?? $this->call($binding);
+
+        if (Scope::Singleton !== $binding->scope) {
+            return $build;
+        }
+
+        return "{$this->shared}[{$this->key($binding)}] " . (null === $place ? '??' : '??=') . " {$build}";
     }
 
     private function call(Binding $binding): string
@@ -272,6 +303,8 @@ final class ServiceCode
         if (! isset($this->written[$binding->id])) {
             $this->write($binding);
         }
+
+        $this->direct = false;
 
         return "\$this->{$this->methods[$binding->id]}(\$c, {$this->shared})";
     }
@@ -291,27 +324,16 @@ final class ServiceCode
 
         $this->written[$binding->id] = true;
         ++$this->level;
-        $code = $this->kept($binding, $this->build($binding));
+        $code = $this->build($binding);
         --$this->level;
 
+        // As its own method does, one that is not shared is decorated when code that ran meanwhile asked for it. One
+        // variable is enough for them all: each is read as soon as it is written.
+        if (Scope::Singleton !== $binding->scope && ! $this->direct) {
+            $code = "(null === (\$t = {$code}) || \$c->direct ? \$t : \$c->decorate({$this->key($binding)}, \$t))";
+        }
+
         return self::MARK . '[' . $this->key($binding) . self::MARK . $code . self::MARK . ']' . self::MARK;
-    }
-
-    /** What its own method does with the service it built: keeps a shared one, and decorates another when its construction asked for it. */
-    private function kept(Binding $binding, string $code): string
-    {
-        if (Scope::Singleton === $binding->scope) {
-            return "(\$s[{$this->key($binding)}] = {$code})";
-        }
-
-        $concrete = $binding->concrete;
-
-        if (\is_string($concrete) && class_exists($concrete) && ! new \ReflectionClass($concrete)->getConstructor() instanceof \ReflectionMethod) {
-            return $code;
-        }
-
-        // One variable is enough for them all: each is read as soon as it is written.
-        return "(null === (\$t = {$code}) || \$c->direct ? \$t : \$c->decorate({$this->key($binding)}, \$t))";
     }
 
     // ── Arguments ────────────────────────────────────────────────────────
@@ -385,6 +407,7 @@ final class ServiceCode
             return [$type, $parameter->nullable];
         }
 
+        $this->direct = false;
         $fallback = $parameter->optional ? $this->exportDefault($parameter) : 'null';
         $id = var_export($type, true);
 

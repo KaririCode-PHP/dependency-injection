@@ -58,9 +58,19 @@ final class Journal
 
     public function name(mixed $value): string
     {
-        return \is_object($value)
-            ? $this->names[$value] ??= basename(str_replace('\\', '/', $value::class)) . '#' . ++$this->seen
-            : var_export($value, true);
+        if (! \is_object($value)) {
+            return var_export($value, true);
+        }
+
+        if (isset($this->names[$value])) {
+            return $this->names[$value];
+        }
+
+        $name = $this->names[$value] = basename(str_replace('\\', '/', $value::class)) . '#' . ++$this->seen;
+
+        return $value instanceof Quiet && ! new \ReflectionClass($value)->isUninitializedLazyObject($value)
+            ? $name . '{' . implode(', ', array_map($this->name(...), array_values(get_object_vars($value)))) . '}'
+            : $name;
     }
 
     /** @param list<mixed> $arguments */

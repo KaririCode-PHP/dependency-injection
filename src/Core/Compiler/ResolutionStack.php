@@ -60,7 +60,11 @@ final readonly class ResolutionStack
             $built = $this->isGenerated($frame) ? $services[$frame['function']] ?? null : null;
 
             if (null !== $built) {
-                $ids = [...$ids, ...array_reverse($this->inPlaceAbove($called)), $built];
+                foreach (array_reverse($this->inPlaceAbove($called)) as $id) {
+                    $ids[] = $id;
+                }
+
+                $ids[] = $built;
             } elseif (null !== $asked && $asked !== $own) {
                 $ids[] = $asked;
             }

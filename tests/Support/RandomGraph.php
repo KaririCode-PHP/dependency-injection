@@ -38,7 +38,7 @@ final class RandomGraph
     {
         $this->random = new Randomizer(new Xoshiro256StarStar($seed));
         $this->namespace = __NAMESPACE__ . "\\Seed{$seed}";
-        $code = "<?php\nnamespace {$this->namespace};\nuse KaririCode\\DependencyInjection\\Attribute\\Inject;\nuse " . Journal::class . ";\n";
+        $code = "<?php\nnamespace {$this->namespace};\nuse KaririCode\\DependencyInjection\\Attribute\\Inject;\nuse " . Journal::class . ";\nuse " . Quiet::class . ";\n";
 
         for ($index = 0, $count = $this->between(4, 16); $index < $count; $index++) {
             $code .= $this->service($index);
@@ -46,7 +46,7 @@ final class RandomGraph
 
         array_map($this->bind(...), $this->services);
 
-        for ($left = $this->between(1, 5); $left > 0; $left--) {
+        for ($left = $this->between(2, 8); $left > 0; $left--) {
             $this->act($this->any(), $this->any());
         }
 
@@ -131,8 +131,13 @@ final class RandomGraph
             $parameters['$missing'] = '?Absent';
         }
 
-        $list = implode(', ', array_map(static fn(string $type, string $name): string => "{$type} {$name}", $parameters, array_keys($parameters)));
         $names = implode(', ', array_keys($parameters));
+        [$promotes, $marked, $body] = $this->oneIn(3) ? ['public ', ', Quiet', ''] : ['', '', "Journal::built(\$this, [{$names}]);"];
+        $list = implode(', ', array_map(
+            static fn(string $type, string $name): string => preg_replace('/^(#\[.*\] )?/', '$1' . $promotes, $type) . " {$name}",
+            $parameters,
+            array_keys($parameters),
+        ));
         $this->services[] = [
             'index' => $index,
             'id' => "{$this->namespace}\\" . ($contract ? 'I' : 'N') . $index,
@@ -144,7 +149,7 @@ final class RandomGraph
         ];
 
         return "interface I{$index} {}\n"
-            . "class N{$index} implements I{$index} { public function __construct({$list}) { Journal::built(\$this, [{$names}]); } }\n"
+            . "class N{$index} implements I{$index}{$marked} { public function __construct({$list}) { {$body} } }\n"
             . "class R{$index} extends N{$index} { public function __construct() { Journal::built(\$this, []); } }\n"
             . "class D{$index} implements I{$index} { public function __construct(I{$index} \$inner) { Journal::built(\$this, [\$inner]); } }\n";
     }
