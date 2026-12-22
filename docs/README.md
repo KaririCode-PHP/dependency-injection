@@ -31,5 +31,5 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-012](adr/ADR-012-graph-checked-before-compiling.md) | The graph is checked before it is compiled |
 | [ADR-013](adr/ADR-013-direct-compiled-services-and-fibers.md) | Compiled services build each other, and Fibers share a container |
 | [ADR-014](adr/ADR-014-the-container-of-an-application.md) | The container of an application: scanned, or compiled by container:compile |
-| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
+| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.2.0 against Specification 4.8.1 |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |
