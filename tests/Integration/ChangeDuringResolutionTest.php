@@ -1,0 +1,431 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\DependencyInjection\Tests\Integration;
+
+use KaririCode\Contract\DI\BindableContainer;
+use KaririCode\DependencyInjection\Core\Binding\Binding;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Exception\CircularDependencyException;
+use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Provider\DeferredProvider;
+use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\After;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Before;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\FailingGraph;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\FailsAfterHook;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\FirstMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hook;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hooked;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\LateGraph;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\MailedGraph;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
+use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
+
+/**
+ * A constructor may hold the container and change it, or ask it for more,
+ * while the graph that needs the object is under construction. What is
+ * built afterwards sees the change, compiled or not (ADR-013).
+ */
+final class ChangeDuringResolutionTest extends TestCase
+{
+    /** @return iterable<string, array{bool}> */
+    public static function modes(): iterable
+    {
+        yield 'not compiled' => [false];
+        yield 'compiled' => [true];
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aValueGivenByAConstructorReachesWhatIsBuiltAfterIt(bool $compiled): void
+    {
+        $given = new CustomLogger();
+        $container = self::container($compiled, static fn(Container $c) => $c->instance(LoggerInterface::class, $given));
+
+        $graph = Resolve::typed($container, Graph::class);
+
+        self::assertInstanceOf(FileLogger::class, $graph->before->logger, 'what was built keeps what it took');
+        self::assertSame($given, $graph->after->logger);
+        self::assertSame($given, $container->get(LoggerInterface::class));
+        self::assertSame($graph, $container->get(Graph::class));
+        self::assertSame($graph->after, $container->get(After::class));
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aServiceReplacedByAConstructorIsBuiltFromTheNewDefinition(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->replace(LoggerInterface::class, CustomLogger::class));
+
+        $graph = Resolve::typed($container, Graph::class);
+
+        self::assertInstanceOf(FileLogger::class, $graph->before->logger);
+        self::assertInstanceOf(CustomLogger::class, $graph->after->logger);
+        self::assertSame($graph->after->logger, $container->get(LoggerInterface::class));
+    }
+
+    /** @return iterable<string, array{Scope, bool}> */
+    public static function lifetimes(): iterable
+    {
+        foreach (self::modes() as $mode => [$compiled]) {
+            yield "transient, {$mode}" => [Scope::Transient, $compiled];
+            yield "scoped, {$mode}" => [Scope::Scoped, $compiled];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('lifetimes')]
+    public function aServiceThatIsNotSharedIsReplacedByAConstructorToo(Scope $scope, bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->replace(LoggerInterface::class, CustomLogger::class), static function (Container $c) use ($scope): void {
+            $c->register(new Binding(id: LoggerInterface::class, concrete: FileLogger::class, scope: $scope, scopeName: Scope::Scoped === $scope ? 'request' : null));
+
+            foreach ([Before::class, Hooked::class, After::class, Graph::class] as $class) {
+                $c->bind($class);
+            }
+        });
+        $container->beginScope('request');
+
+        $graph = Resolve::typed($container, Graph::class);
+
+        self::assertInstanceOf(FileLogger::class, $graph->before->logger);
+        self::assertInstanceOf(CustomLogger::class, $graph->after->logger);
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aDecoratorAddedByAConstructorWrapsWhatIsBuiltAfterIt(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->decorate(LoggerInterface::class, CachingLogger::class));
+
+        $logger = Resolve::typed($container, LateGraph::class)->after->logger;
+
+        self::assertInstanceOf(CachingLogger::class, $logger);
+        self::assertInstanceOf(FileLogger::class, $logger->inner);
+        self::assertSame($logger, $container->get(LoggerInterface::class));
+    }
+
+    #[Test]
+    public function aBindingAddedByAConstructorTakesThePlaceOfTheCompiledOne(): void
+    {
+        $change = static fn(Container $c) => $c->singleton(LoggerInterface::class, CustomLogger::class);
+
+        $graph = Resolve::typed(self::container(true, $change), Graph::class);
+        $late = Resolve::typed(self::container(true, $change), LateGraph::class);
+
+        self::assertInstanceOf(CustomLogger::class, $graph->after->logger);
+        self::assertInstanceOf(CustomLogger::class, $late->after->logger);
+    }
+
+    #[Test]
+    public function aBindingAddedAfterTheCompiledServiceWasBuiltTakesItsPlace(): void
+    {
+        $container = self::container(true, static fn() => null);
+        $compiled = $container->get(LoggerInterface::class);
+
+        $container->singleton(LoggerInterface::class, FileLogger::class);
+        self::assertSame($compiled, $container->get(LoggerInterface::class), 'the same binding changes nothing');
+
+        $container->replace(LoggerInterface::class, CustomLogger::class);
+        self::assertInstanceOf(CustomLogger::class, $container->get(LoggerInterface::class));
+
+        $other = self::container(true, static fn() => null);
+        $other->get(LoggerInterface::class);
+        $other->singleton(LoggerInterface::class, CustomLogger::class);
+        self::assertInstanceOf(CustomLogger::class, $other->get(LoggerInterface::class));
+    }
+
+    #[Test]
+    public function aDeferredProviderAddedByAConstructorIsLoadedByWhatIsBuiltAfterIt(): void
+    {
+        $provider = new class implements DeferredProvider {
+            public function provides(): array
+            {
+                return [MailerInterface::class];
+            }
+
+            public function register(BindableContainer $container): void
+            {
+                $container->bind(MailerInterface::class, SmtpMailer::class);
+            }
+
+            public function boot(): void {}
+        };
+        $container = self::container(true, static fn(Container $c) => $c->addProvider($provider), static function (Container $c): void {
+            self::configure($c);
+            $c->singleton(CacheInterface::class, MemoryCache::class);
+            $c->singleton(MailerInterface::class, FirstMailer::class);
+            $c->singleton(MailedGraph::class);
+        });
+
+        self::assertInstanceOf(SmtpMailer::class, Resolve::typed($container, MailedGraph::class)->mailer);
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aServiceThatReplacesItselfIsNotTheOneKept(bool $compiled): void
+    {
+        $given = new CustomLogger();
+        $configure = static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+            $c->singleton(Before::class);
+        };
+        $change = static fn(Container $c) => $c->instance(LoggerInterface::class, $given);
+
+        $container = self::container($compiled, $change, $configure);
+        self::assertInstanceOf(HookedLogger::class, $container->get(LoggerInterface::class), 'who asked gets what was built');
+        self::assertSame($given, $container->get(LoggerInterface::class));
+
+        $container = self::container($compiled, $change, $configure);
+        self::assertInstanceOf(HookedLogger::class, Resolve::typed($container, Before::class)->logger);
+        self::assertSame($given, $container->get(LoggerInterface::class));
+
+        $container = self::container($compiled, static fn(Container $c) => $c->replace(LoggerInterface::class, CustomLogger::class), $configure);
+        self::assertInstanceOf(HookedLogger::class, $container->get(LoggerInterface::class));
+        self::assertInstanceOf(CustomLogger::class, $container->get(LoggerInterface::class));
+    }
+
+    /** With a dispatcher the container takes part from the start, and applies the decorators itself. */
+    #[Test]
+    #[DataProvider('modes')]
+    public function aServiceThatReplacesItselfIsDecoratedForWhoAsked(bool $compiled): void
+    {
+        $given = new CustomLogger();
+        $container = self::container($compiled, static fn(Container $c) => $c->instance(LoggerInterface::class, $given), static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+            $c->decorate(LoggerInterface::class, CachingLogger::class);
+        }, new RecordingDispatcher());
+
+        $logger = $container->get(LoggerInterface::class);
+
+        self::assertInstanceOf(CachingLogger::class, $logger);
+        self::assertInstanceOf(HookedLogger::class, $logger->inner);
+        self::assertSame($given, $container->get(LoggerInterface::class));
+    }
+
+    /** The decorators known when compiling are in the generated code, which had begun without the container. */
+    #[Test]
+    public function aServiceUnderConstructionIsDecoratedOnce(): void
+    {
+        $container = self::container(true, static fn(Container $c) => $c->instance(CacheInterface::class, new MemoryCache()), static function (Container $c): void {
+            $c->singleton(CacheInterface::class, MemoryCache::class);
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+            $c->decorate(LoggerInterface::class, CachingLogger::class);
+            $c->decorate(LoggerInterface::class, AuditLogger::class, 10);
+            $c->singleton(Before::class);
+        });
+
+        $logger = Resolve::typed($container, Before::class)->logger;
+
+        self::assertInstanceOf(AuditLogger::class, $logger);
+        self::assertInstanceOf(CachingLogger::class, $logger->inner);
+        self::assertInstanceOf(HookedLogger::class, $logger->inner->inner);
+        self::assertSame($logger, $container->get(LoggerInterface::class));
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aScopedServiceReplacedWhileItIsBuiltIsNotKeptInTheScope(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->replace(LoggerInterface::class, CustomLogger::class), static function (Container $c): void {
+            $c->scoped(LoggerInterface::class, HookedLogger::class);
+        });
+        $container->replace(LoggerInterface::class, HookedLogger::class);
+        $container->beginScope('request');
+
+        $first = Resolve::typed($container, LoggerInterface::class);
+        $second = Resolve::typed($container, LoggerInterface::class);
+
+        self::assertInstanceOf(HookedLogger::class, $first);
+        self::assertInstanceOf(CustomLogger::class, $second);
+        self::assertSame($second, Resolve::typed($container, LoggerInterface::class));
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aTagAddedWhileAServiceIsBuiltDoesNotDropIt(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->tag(LoggerInterface::class, 'log'), static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+        });
+
+        self::assertSame($container->get(LoggerInterface::class), $container->get(LoggerInterface::class));
+        self::assertSame([$container->get(LoggerInterface::class)], $container->tagged('log'));
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aFailureAfterTheChangeStillNamesTheServiceThatFailed(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->instance(LoggerInterface::class, new CustomLogger()));
+
+        try {
+            $container->get(FailingGraph::class);
+            self::fail('The constructor fails.');
+        } catch (ContainerException $exception) {
+            self::assertSame(FailsAfterHook::class, $exception->serviceId);
+        }
+    }
+
+    #[Test]
+    public function aFailureNamesAClassCompiledWithoutABinding(): void
+    {
+        $container = self::container(true, static fn() => null, static fn(Container $c) => $c->singleton(FailingGraph::class));
+
+        try {
+            $container->get(FailingGraph::class);
+            self::fail('The constructor fails.');
+        } catch (ContainerException $exception) {
+            self::assertSame(FailsAfterHook::class, $exception->serviceId);
+        }
+    }
+
+    #[Test]
+    public function aFailureNamesAServiceWhoseIdIsANumber(): void
+    {
+        $container = self::container(true, static fn() => null, static fn(Container $c) => $c->singleton('404', FailsAfterHook::class));
+
+        try {
+            $container->get('404');
+            self::fail('The constructor fails.');
+        } catch (ContainerException $exception) {
+            self::assertSame('404', $exception->serviceId);
+        }
+    }
+
+    // ── Cycles that only a constructor closes ────────────────────────────
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aCycleClosedByAConstructorIsFound(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->get(LateGraph::class));
+
+        try {
+            $container->get(LateGraph::class);
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame([LateGraph::class, Hooked::class, LateGraph::class], $exception->chain);
+        }
+    }
+
+    /** Nothing asked for Hooked by its id before: a compiled service built it. */
+    #[Test]
+    #[DataProvider('modes')]
+    public function aCycleBelowTheServiceAskedForIsFound(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->get(Hooked::class));
+
+        try {
+            $container->get(LateGraph::class);
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame([LateGraph::class, Hooked::class, Hooked::class], $exception->chain);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aContainerWorksAfterACycleOrAFailure(bool $compiled): void
+    {
+        $asked = 0;
+        $container = self::container($compiled, static function (Container $c) use (&$asked): void {
+            if (0 === $asked++) {
+                $c->get(LateGraph::class);
+            }
+        });
+
+        try {
+            $container->get(LateGraph::class);
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException) {
+            self::assertSame($container->get(LateGraph::class), $container->get(LateGraph::class));
+        }
+    }
+
+    #[Test]
+    public function whatAConstructorAsksForIsSharedWithTheGraph(): void
+    {
+        $asked = null;
+        $container = self::container(true, static function (Container $c) use (&$asked): void {
+            $asked = $c->get(After::class);
+        });
+
+        $after = Resolve::typed($container, LateGraph::class)->after;
+
+        self::assertSame($after, $asked);
+    }
+
+    /** Definitions have no state, so two containers may share them. */
+    #[Test]
+    public function aContainerInsideAnotherIsNotACycle(): void
+    {
+        $definitions = self::definitions(self::configure(...));
+        $inner = Container::fromCompiled($definitions);
+        $inner->instance(Hook::class, new Hook(static fn() => null));
+        $outer = Container::fromCompiled($definitions);
+        $outer->instance(Hook::class, new Hook(static fn() => $inner->get(LateGraph::class)));
+
+        self::assertNotSame($outer->get(LateGraph::class), $inner->get(LateGraph::class));
+    }
+
+    // ── Containers ───────────────────────────────────────────────────────
+
+    /**
+     * @param \Closure(Container): mixed      $change
+     * @param (\Closure(Container): void)|null $configure
+     */
+    private static function container(bool $compiled, \Closure $change, ?\Closure $configure = null, ?EventDispatcherInterface $events = null): Container
+    {
+        $configure ??= self::configure(...);
+
+        if ($compiled) {
+            $container = Container::fromCompiled(self::definitions($configure), $events);
+        } else {
+            $container = new Container($events);
+            $configure($container);
+        }
+
+        $container->instance(Hook::class, new Hook($change));
+
+        return $container;
+    }
+
+    /** @param \Closure(Container): void $configure */
+    private static function definitions(\Closure $configure): CompiledDefinitions
+    {
+        $source = new Container();
+        $source->instance(Hook::class, new Hook(static fn() => null));
+        $configure($source);
+
+        return Compile::definitions($source);
+    }
+
+    private static function configure(Container $container): void
+    {
+        $container->singleton(LoggerInterface::class, FileLogger::class);
+
+        foreach ([Before::class, Hooked::class, After::class, Graph::class, LateGraph::class, FailsAfterHook::class, FailingGraph::class] as $class) {
+            $container->singleton($class);
+        }
+    }
+}

@@ -16,8 +16,8 @@ use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Compiler\CompilationSource;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
-use KaririCode\DependencyInjection\Core\Compiler\FailureOrigin;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
+use KaririCode\DependencyInjection\Core\Compiler\ResolutionStack;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
 use KaririCode\DependencyInjection\Core\Resolution\InstanceBuilder;
 use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
@@ -108,14 +108,17 @@ final class Container implements BindableContainer, ContainerInterface
     /** @var array<string, DeferredProvider> service id → provider not registered yet */
     private array $deferred = [];
 
+    /** The compiled service that was asked for first, while its graph is built directly. */
+    private ?string $entered = null;
+
     /** @var array<string, true> ids under resolution, in entry order */
     private array $resolving = [];
 
     /** @var array<string, bool> */
     private array $autowirable = [];
 
-    /** @var array<string, bool> id → whether its binding is not the one that was compiled */
-    private array $rebound = [];
+    /** @var array<string, true> ids that a value or a binding given at run time took from the compiled definitions */
+    private array $replaced = [];
 
     private bool $booted = false;
 
@@ -162,14 +165,14 @@ final class Container implements BindableContainer, ContainerInterface
         } catch (NotFoundException $exception) {
             $failure = $exception->serviceId === $id
                 ? $exception
-                : ContainerException::dependencyNotFound($this->failing($id, $exception), $exception);
+                : ContainerException::dependencyNotFound($this->stack()->failed($exception) ?? $id, $exception);
         } catch (DependencyInjectionException $exception) {
             $failure = $exception;
         } catch (\Throwable $exception) {
-            $failure = ContainerException::resolutionFailed($this->failing($id, $exception), $exception);
+            $failure = ContainerException::resolutionFailed($this->stack()->failed($exception) ?? $id, $exception);
         }
 
-        if ($this->events instanceof EventDispatcherInterface && [] === $this->building()) {
+        if ($this->events instanceof EventDispatcherInterface && [] === $this->stack()->building(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT))) {
             $this->events->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
         }
 
@@ -212,10 +215,9 @@ final class Container implements BindableContainer, ContainerInterface
     #[\Override]
     public function instance(string $abstract, mixed $value): void
     {
-        unset($this->singletons[$abstract]);
-        $this->scopes->forget($abstract);
+        $this->forget($abstract);
         $this->instances[$abstract] = $value;
-        $this->overrideCompiled($abstract);
+        $this->replaceCompiled($abstract);
     }
 
     /**
@@ -280,8 +282,7 @@ final class Container implements BindableContainer, ContainerInterface
         $binding = $existing instanceof Binding ? $existing->withConcrete($normalised) : new Binding($abstract, $normalised);
 
         $this->bindings->replace($binding);
-        unset($this->singletons[$abstract]);
-        $this->scopes->forget($abstract);
+        $this->forget($abstract);
         $this->rebindCompiled($binding);
     }
 
@@ -302,7 +303,7 @@ final class Container implements BindableContainer, ContainerInterface
     public function decorate(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
         $this->decorators->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
-        $this->direct = null;
+        $this->takePart();
     }
 
     // ── Scopes ───────────────────────────────────────────────────────────
@@ -331,7 +332,10 @@ final class Container implements BindableContainer, ContainerInterface
         if ($this->isDeferred($provider)) {
             foreach ($provider->provides() as $id) {
                 $this->deferred[$id] = $provider;
-                $this->overrideCompiled($id);
+
+                if ($this->compiles($id)) {
+                    $this->takePart();
+                }
             }
 
             return;
@@ -457,9 +461,22 @@ final class Container implements BindableContainer, ContainerInterface
             return $this->singletons[$id] ?? $this->resolve($id);
         }
 
-        // No guard: compiled services have no cycle (ADR-012), and one through a factory comes back here.
+        // Compiled services have no cycle between them (ADR-012), so the first one enters without a mark. A
+        // constructor that holds the container can close one: what it asks for passes the guard below.
         if (null !== $this->direct && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
-            return $this->compiled->resolve($id, $this->direct);
+            if (null === $this->entered) {
+                $this->entered = $id;
+
+                try {
+                    return $this->compiled->resolve($id, $this->direct);
+                } finally {
+                    $this->entered = null;
+                }
+            }
+
+            if ($id === $this->entered) {
+                $this->refuseCycle();
+            }
         }
 
         if (isset(self::SELF[$id])) {
@@ -467,7 +484,7 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if (isset($this->resolving[$id])) {
-            $this->refuseCycle($id);
+            $this->refuseCycle();
         }
 
         $this->resolving[$id] = true;
@@ -484,14 +501,32 @@ final class Container implements BindableContainer, ContainerInterface
         return $value;
     }
 
-    /** What the container has at run time comes before a compiled definition, so compiled services must ask. */
-    private function overrideCompiled(string $id): void
+    /** From here on compiled services ask the container for each other, those under construction included. */
+    private function takePart(): void
     {
-        if ($this->compiled?->has($id)) {
-            $this->direct = null;
-        }
+        $this->direct?->ask(shared: $this->singletons, replaced: $this->replaced);
+        $this->direct = null;
+    }
 
-        $this->bindAutowired($id);
+    private function compiles(string $id): bool
+    {
+        return $this->compiled?->has($id) || ($this->compiled instanceof CompiledBindings && $this->compiled->autowires($id));
+    }
+
+    /** What the container has at run time comes before a compiled definition, so compiled services must ask. */
+    private function replaceCompiled(string $id): void
+    {
+        if ($this->compiles($id)) {
+            $this->replaced[$id] = true;
+            $this->takePart();
+        }
+    }
+
+    /** What was built for $id is dropped; what is being built for it will not be kept. */
+    private function forget(string $id): void
+    {
+        unset($this->singletons[$id]);
+        $this->scopes->forget($id);
     }
 
     /**
@@ -505,10 +540,11 @@ final class Container implements BindableContainer, ContainerInterface
             return;
         }
 
-        $this->rebound[$binding->id] = true !== $this->compiledBinding($binding->id)?->equals($binding);
-
-        if ($this->rebound[$binding->id]) {
-            $this->overrideCompiled($binding->id);
+        if (true !== $this->compiledBinding($binding->id)?->equals($binding)) {
+            $this->forget($binding->id);
+            $this->replaceCompiled($binding->id);
+        } elseif (! \array_key_exists($binding->id, $this->instances)) {
+            unset($this->replaced[$binding->id]);
         }
     }
 
@@ -517,64 +553,27 @@ final class Container implements BindableContainer, ContainerInterface
         return $this->compiled instanceof CompiledBindings ? $this->compiled->binding($id) : null;
     }
 
-    /** A class compiled without a binding gives way to one registered at run time. */
-    private function bindAutowired(string $id): void
-    {
-        if ($this->compiled instanceof CompiledBindings && $this->compiled->autowires($id)) {
-            $this->direct = null;
-        }
-    }
-
     /**
      * An id under resolution is a cycle when this call stack is the one
      * resolving it. Another Fiber has a stack of its own (ADR-013).
      */
-    private function refuseCycle(string $id): void
+    private function refuseCycle(): void
     {
-        $chain = $this->building();
-        $before = $chain;
-        array_pop($before); // the call that found the id marked
+        $chain = $this->stack()->cycle(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT));
 
-        if (\in_array(needle: $id, haystack: $before, strict: true)) {
+        if (null !== $chain) {
             throw CircularDependencyException::detected($chain);
         }
     }
 
-    /**
-     * Read from the stack, so that resolving a service costs nothing: only a
-     * failure or an id already under resolution asks.
-     *
-     * @return list<string> The ids this call stack is resolving, outermost first.
-     */
-    private function building(): array
+    private function stack(): ResolutionStack
     {
-        $ids = [];
-
-        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT) as $frame) {
-            ['object' => $object, 'function' => $function, 'args' => $arguments] = $frame + ['object' => null, 'function' => '', 'args' => []];
-            $id = $arguments[0] ?? null;
-
-            if ($object === $this && 'resolve' === $function && \is_string($id)) {
-                $ids[] = $id;
-            }
-        }
-
-        return array_reverse($ids);
-    }
-
-    /** The service that failed: the one asked for, or a compiled one that was being built for it. */
-    private function failing(string $id, \Throwable $exception): string
-    {
-        if (null === $this->direct || ! $this->compiled instanceof CompiledDefinitions) {
-            return $id;
-        }
-
-        return new FailureOrigin($this->compiled)->of($exception) ?? $id;
+        return new ResolutionStack($this, $this->compiled);
     }
 
     private function resolveEntry(string $id): mixed
     {
-        if ($this->compiled instanceof CompiledDefinitions && ! ($this->rebound[$id] ?? false) && $this->compiled->has($id)) {
+        if ($this->compiled instanceof CompiledDefinitions && ! isset($this->replaced[$id]) && $this->compiled->has($id)) {
             return $this->resolveCompiled($this->compiled, $id);
         }
 
@@ -598,8 +597,17 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function resolveCompiled(CompiledDefinitions $compiled, string $id): mixed
     {
-        $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder, shared: $this->singletons);
+        if (null !== $this->direct && ! \Fiber::getCurrent() instanceof \Fiber) {
+            return $compiled->resolve($id, $this->direct);
+        }
+
+        $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder, shared: $this->singletons, replaced: $this->replaced);
         $service = $compiled->resolve($id, $this->asking);
+
+        // One whose id was given away meanwhile was not kept: who asked for it gets it, decorated.
+        if (isset($this->replaced[$id]) && Scope::Singleton === $this->compiledBinding($id)?->scope) {
+            return $this->decorated($id, $service);
+        }
 
         // A shared service was kept with its decorators, or another Fiber's was.
         return $this->singletons[$id] ?? $service;
@@ -618,7 +626,14 @@ final class Container implements BindableContainer, ContainerInterface
         $service = $this->decorated($binding->id, $this->build($binding));
 
         // Two Fibers may have built it at once: the first to finish is the one kept.
-        return Scope::Singleton === $binding->scope ? $this->singletons[$binding->id] ??= $service : $service;
+        return Scope::Singleton === $binding->scope && $this->stands($binding) ? $this->singletons[$binding->id] ??= $service : $service;
+    }
+
+    /** Whether nothing took the place of the binding while its service was being built. */
+    private function stands(Binding $binding): bool
+    {
+        return ! \array_key_exists($binding->id, $this->instances)
+            && $this->bindings->find($binding->id)?->concrete === $binding->concrete;
     }
 
     private function build(Binding $binding): mixed
