@@ -13,6 +13,10 @@ KDI_PACKAGE=../another-checkout php benchmarks/competition/run.php --only="Karir
 The packages are pinned by `composer.lock` and are not dependencies of
 kariricode/dependency-injection.
 
+These are single operations, on graphs where no constructor asks the container.
+[../application](../application/README.md) measures the requests of an
+application that has one.
+
 | Column | What one operation does |
 |---|---|
 | request | boots the container and builds 60 shared services that depend on each other |

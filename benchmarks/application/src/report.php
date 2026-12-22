@@ -6,13 +6,16 @@ declare(strict_types=1);
  * php report.php DIR: the tables of DIR/raw.jsonl and DIR/instructions.jsonl,
  * either of them compressed or not.
  *
- * A value is the median of the rounds. A difference is the median of the
- * ratios inside each round, which the speed of the machine at that moment does
- * not change, with the interval that holds it with 95% confidence or more. The
- * kind of processor does change it, so the last tables tell them apart.
+ * A value is the geometric mean of the rounds, so what two containers differ by
+ * is the mean of their ratios inside each round, which the speed of the machine
+ * at that moment does not change. The kind of processor does change it: the last
+ * tables tell them apart, and the interval counts each machine once.
  */
 
 const BASE = 'kariricode';
+
+/** Student's t for 95% confidence, with 1 degree of freedom, 2 and so on. */
+const STUDENT = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069];
 
 /** @return list<array<string, mixed>> */
 $lines = static function (string $file): array {
@@ -40,19 +43,35 @@ $typical = static function (array $values, int $requests) use ($median): float {
     return array_sum(array_map(static fn(int $i): float => $median(array_column($passes, $i)), range(0, $requests - 1))) / $requests;
 };
 
-/** @return array{float, float} The interval of the median, from the ranks that a fair coin gives. */
-$interval = static function (array $values) use ($ordered): array {
-    $n = count($values);
-    $below = $chance = 0.5 ** $n;
-    $rank = 0;
+$mean = static fn(array $values): float => exp(array_sum(array_map(log(...), $values)) / count($values));
 
-    while (2 * $below <= 0.05) {
-        $rank++;
-        $chance *= ($n - $rank + 1) / $rank;
-        $below += $chance;
+/**
+ * The rounds of one machine are alike, so what tells how sure the mean is are the machines, or the rounds where there
+ * is only one.
+ *
+ * @param array<string, float> $ratios Machine and round => ratio.
+ *
+ * @return array{float, float}
+ */
+$interval = static function (array $ratios) use ($mean): array {
+    $samples = [];
+
+    foreach ($ratios as $round => $ratio) {
+        $samples[strstr($round, '/', true)][] = $ratio;
     }
 
-    return $rank === 0 ? [NAN, NAN] : [$ordered($values)[$rank - 1], $ordered($values)[$n - $rank]];
+    $means = array_map(static fn(array $of): float => log($mean($of)), count($samples) === 1 ? array_chunk(reset($samples), 1) : array_values($samples));
+    $count = count($means);
+
+    if ($count === 1) {
+        return [NAN, NAN];
+    }
+
+    $center = array_sum($means) / $count;
+    $variance = array_sum(array_map(static fn(float $value): float => ($value - $center) ** 2, $means)) / ($count - 1);
+    $margin = STUDENT[min($count - 1, count(STUDENT)) - 1] * sqrt($variance / $count);
+
+    return [exp($center - $margin), exp($center + $margin)];
 };
 
 $cells = $machines = [];
@@ -89,11 +108,16 @@ foreach ($lines("{$argv[1]}/instructions.jsonl") as $line) {
 $row = static function (array $columns): void {
     echo '| ', implode(' | ', $columns), " |\n";
 };
-$difference = static function (array $cell, array $base, string $what) use ($median, $interval): string {
-    $ratios = array_map(static fn(string $round): float => $cell[$round][$what] / $base[$round][$what], array_keys(array_intersect_key($cell, $base)));
+$difference = static function (array $cell, array $base, string $what) use ($mean, $interval): string {
+    $ratios = [];
+
+    foreach ($cell as $round => $measured) {
+        $ratios[$round] = $measured[$what] / $base[$round][$what];
+    }
+
     [$low, $high] = $interval($ratios);
 
-    return sprintf('%+.1f%% (%+.1f to %+.1f)', 100 * ($median($ratios) - 1), 100 * ($low - 1), 100 * ($high - 1));
+    return sprintf('%+.1f%% (%+.1f to %+.1f)', 100 * ($mean($ratios) - 1), 100 * ($low - 1), 100 * ($high - 1));
 };
 $cells === [] || printf("%d rounds on %d machine(s): %s\n", count(reset($cells)[BASE]), count($machines), implode(', ', array_unique($machines)));
 
@@ -104,8 +128,8 @@ foreach ($cells as $php => $engines) {
     $row(['---', ...array_fill(0, 12, '---:')]);
 
     foreach ($engines as $engine => $rounds) {
-        $value = static fn(string $what, int $decimals = 0): string => number_format($median(array_column($rounds, $what)), $decimals);
-        $row([$engine, $value('boot', 1), $value('resolution', 1), $value('p50'), $value('p95'), $value('p99'), $value('per_second'), $value('load_p50'), $value('load_p95'), $value('load_p99'), number_format($median(array_column($rounds, 'first')) / 1000, 1), $value('peak'), $value('opcache')]);
+        $value = static fn(string $what, int $decimals = 0): string => number_format($mean(array_column($rounds, $what)), $decimals);
+        $row([$engine, $value('boot', 1), $value('resolution', 1), $value('p50'), $value('p95'), $value('p99'), $value('per_second'), $value('load_p50'), $value('load_p95'), $value('load_p99'), number_format($mean(array_column($rounds, 'first')) / 1000, 1), $value('peak'), $value('opcache')]);
     }
 
     echo "\nAgainst ", BASE, " in the same round:\n\n";
@@ -149,7 +173,7 @@ foreach (count($processors) < 2 ? [] : ['both' => 'Boot and resolution', 'per_se
             }
         }
 
-        $row([$processor, (string) count(reset($ratios)), ...array_map(static fn(string $engine): string => sprintf('%+.1f%%', 100 * ($median($ratios[$engine]) - 1)), $engines)]);
+        $row([$processor, (string) count(reset($ratios)), ...array_map(static fn(string $engine): string => sprintf('%+.1f%%', 100 * ($mean($ratios[$engine]) - 1)), $engines)]);
     }
 }
 

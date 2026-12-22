@@ -1,0 +1,16 @@
+{"php":"8.4.29","engine":"by-hand","instructions":1042234}
+{"php":"8.4.29","engine":"kariricode","instructions":1446705}
+{"php":"8.4.29","engine":"kariricode@v5.3.0","instructions":1235201}
+{"php":"8.4.29","engine":"kariricode@v5.3.1","instructions":1446201}
+{"php":"8.4.29","engine":"laravel","instructions":3056189}
+{"php":"8.4.29","engine":"nette","instructions":1311774}
+{"php":"8.4.29","engine":"php-di","instructions":1294394}
+{"php":"8.4.29","engine":"symfony","instructions":1115226}
+{"php":"8.5.14","engine":"kariricode","instructions":1442572}
+{"php":"8.5.14","engine":"by-hand","instructions":1040035}
+{"php":"8.5.14","engine":"kariricode@v5.3.0","instructions":1232451}
+{"php":"8.5.14","engine":"kariricode@v5.3.1","instructions":1442398}
+{"php":"8.5.14","engine":"laravel","instructions":2994021}
+{"php":"8.5.14","engine":"nette","instructions":1308497}
+{"php":"8.5.14","engine":"php-di","instructions":1290179}
+{"php":"8.5.14","engine":"symfony","instructions":1113412}
