@@ -81,9 +81,9 @@ final class ContainerCompilerTest extends TestCase
 
         $code = str_replace('\\\\', '\\', $this->compiler->generate($container->freeze()));
 
-        self::assertStringContainsString('$c->autowire(\\' . ServiceWithInterfaceDefault::class . '::class)', $code);
+        self::assertStringContainsString('$c->autowire(\\' . ServiceWithInterfaceDefault::class . '::class, "\x02", self::NEEDS)', $code);
         self::assertMatchesRegularExpression('/new \\\\' . preg_quote(ServiceWithObjectDefault::class, '/') . '\(\s*\(\$c->direct \? /', $code, 'the class of the default can be built, so it is');
-        self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class)', $code);
+        self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class, "\x01", self::NEEDS)', $code);
     }
 
     #[Test]

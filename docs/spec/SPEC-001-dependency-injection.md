@@ -70,6 +70,12 @@ resolve(id):
   dispatch ServiceResolved(id, nanoseconds)
 ```
 
+A constructor or a factory may ask for a service while compiled ones, which
+build each other without a mark, are under construction. When what it asks for
+may need one of them, they are marked and the container takes part in that
+build, so step 6 refuses the cycle where it closes; the generated class tells
+which services need which (ADR-013).
+
 A constructor may hold the container and change it while a graph is under
 construction. The change reaches every service whose construction begins after
 it, compiled or not. A service already under construction goes to whoever asked
@@ -141,12 +147,12 @@ The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3
 | Binding | Generated code |
 |---|---|
 | Class, arguments known at build time | `new \Class($s['Dep'] ??= new \Dep(), \Class::CONST, \Enum::Case, ['k' => 1])`, where `$s` is the array of shared services |
-| Dependency given at run time | `$s['Dep'] ?? $c->get('Dep')` |
-| Class with a closure contextual binding or an object default | `$c->autowire(\Class::class)` |
+| Dependency given at run time | `$s['Dep'] ?? $c->get('Dep', "\x01", self::NEEDS)`: the bit of the service that asks, and which services need which |
+| Class with a closure contextual binding or an object default | `$c->autowire(\Class::class, "\x01", self::NEEDS)` |
 | Class, lazy | `$c->lazy(\Class::class)` |
 | Alias | the code of its target |
 | Singleton / Scoped | `$s['id'] = …` / `$c->scoped(…)`, whose closure reads `$c->shared` |
-| Service that another one needs | built inside the construction of the one that needs it, once, and by a call to its method elsewhere (ADR-015) → `IN_PLACE` lists its lines |
+| Service that another one needs | built inside the construction of the one that needs it, once, and by a call to its method elsewhere (ADR-015) → `PLACES` lists its lines |
 | Class without a binding that a compiled service needs | a method of its own → `AUTOWIRED_MAP` |
 | Factory closure, pre-built object | not compiled → `RUNTIME_BINDINGS` |
 | Closure contextual binding | not compiled → `RUNTIME_CONTEXTUAL` |

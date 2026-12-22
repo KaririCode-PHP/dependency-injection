@@ -94,6 +94,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** How compiled services build each other; null once the container must take part in every build. */
     private ?ResolutionContext $direct = null;
     private ?ResolutionContext $asking = null;
+    private ?ResolutionStack $stack = null;
 
     /** @var array<string, mixed> values registered with instance(), null included */
     private array $instances = [];
@@ -106,6 +107,9 @@ final class Container implements BindableContainer, ContainerInterface
 
     /** The compiled service that was asked for first, while its graph is built directly. */
     private ?string $entered = null;
+
+    /** Whether what is built directly has its marks in $resolving, because one of those services is asking. */
+    private bool $marked = false;
 
     /** @var array<string, true> ids under resolution, in entry order */
     private array $resolving = [];
@@ -153,8 +157,8 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         try {
-            // Compiled services have no cycle between them (ADR-012), so the first one enters without a mark. A
-            // constructor that holds the container can close one: what it asks for passes the guard of resolve().
+            // Compiled services have no cycle between them (ADR-012), so they are built without a mark. A constructor
+            // that holds the container can close one: what it asks for is resolved from within.
             if (null !== $this->direct && null === $this->entered && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
                 $this->entered = $id;
 
@@ -165,7 +169,11 @@ final class Container implements BindableContainer, ContainerInterface
                 }
             }
 
-            return $this->resolve($id);
+            if (null === $this->entered) {
+                return $this->resolve($id);
+            }
+
+            return $this->resolveFromWithin($id);
         } catch (\Throwable $exception) {
             $this->fail($id, $exception);
         }
@@ -459,7 +467,7 @@ final class Container implements BindableContainer, ContainerInterface
             return $this;
         }
 
-        if (isset($this->resolving[$id]) || $id === $this->entered) {
+        if (isset($this->resolving[$id])) {
             $this->refuseCycle();
         }
 
@@ -475,6 +483,42 @@ final class Container implements BindableContainer, ContainerInterface
         $this->events?->dispatch(new ServiceResolved($id, (int) (hrtime(true) - $started)));
 
         return $value;
+    }
+
+    /**
+     * A constructor or a factory asks for $id while compiled services build
+     * each other. Until it has the answer, those services are marked and
+     * what is built for it asks the container at every step, so that a cycle
+     * is refused where it closes, as when nothing is compiled.
+     */
+    private function resolveFromWithin(string $id): mixed
+    {
+        // Only a compiled service can be under construction without a mark, and a Fiber has a stack of its own. When it
+        // is a factory that asks, the compiler has told what would close a cycle.
+        $direct = $this->direct;
+
+        if ($this->marked || ! $this->compiles($id) || ($direct instanceof ResolutionContext && ! $direct->mayNeed($id)) || \Fiber::getCurrent() instanceof \Fiber) {
+            return $this->resolve($id);
+        }
+
+        $stack = $this->stack();
+        $building = $stack->building(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT));
+        $askers = $direct instanceof ResolutionContext ? $stack->apart($id, $building) : null;
+
+        if (null !== $direct && null !== $askers) {
+            return $direct->under(askers: $askers, needs: null, build: fn(): mixed => $this->resolve($id));
+        }
+
+        $marks = array_diff_key(array_fill_keys($building, true), $this->resolving);
+        $this->resolving += $marks;
+        $this->marked = true;
+
+        try {
+            return $this->resolve($id);
+        } finally {
+            $this->marked = false;
+            $this->resolving = array_diff_key($this->resolving, $marks);
+        }
     }
 
     /** Throws the exception itself when it says what failed, or one that names the service that did. */
@@ -569,7 +613,7 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function stack(): ResolutionStack
     {
-        return new ResolutionStack($this, $this->compiled);
+        return $this->stack ??= new ResolutionStack(\WeakReference::create($this), $this->compiled);
     }
 
     private function resolveEntry(string $id): mixed
@@ -598,8 +642,8 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function resolveCompiled(CompiledDefinitions $compiled, string $id): mixed
     {
-        if (null !== $this->direct && ! \Fiber::getCurrent() instanceof \Fiber) {
-            return $compiled->resolve($id, $this->direct);
+        if (null !== $this->direct && ! $this->marked && ! \Fiber::getCurrent() instanceof \Fiber) {
+            return null === $this->entered ? $this->enter(compiled: $compiled, id: $id, direct: $this->direct) : $this->direct->build($compiled, $id);
         }
 
         $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder(), shared: $this->singletons, replaced: $this->replaced);
@@ -613,6 +657,18 @@ final class Container implements BindableContainer, ContainerInterface
 
         // Of two Fibers, the first to finish gives the one kept. One whose id was given away meanwhile goes only to who asked for it.
         return isset($this->replaced[$id]) ? $service : $this->singletons[$id] ??= $service;
+    }
+
+    /** A class that was compiled without a binding is asked for first. */
+    private function enter(CompiledDefinitions $compiled, string $id, ResolutionContext $direct): mixed
+    {
+        $this->entered = $id;
+
+        try {
+            return $compiled->resolve($id, $direct);
+        } finally {
+            $this->entered = null;
+        }
     }
 
     private function resolveBinding(Binding $binding): mixed

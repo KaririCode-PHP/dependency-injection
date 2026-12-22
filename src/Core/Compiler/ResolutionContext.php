@@ -52,6 +52,12 @@ final class ResolutionContext
 
     private ?ScopeRegistry $scopes = null;
 
+    /** A bit for each service under construction that is asking for something at run time. */
+    private string $askers = '';
+
+    /** @var array<string, string>|null Service → the bits of what it needs; null when the constructor of a compiled service may be what is running. */
+    private ?array $needs = null;
+
     /**
      * The container is held weakly: it owns this object, and a cycle between
      * the two would keep a discarded container until PHP collects cycles.
@@ -118,9 +124,23 @@ final class ResolutionContext
         return $this->shared instanceof AskedServices && $id === $this->shared->assigned;
     }
 
-    public function get(string $id): mixed
+    /**
+     * @param string                $asker The bit of the service that asks; a class that an earlier release generated does not say it.
+     * @param array<string, string> $needs Service → the bits of what it needs.
+     */
+    public function get(string $id, string $asker = '', array $needs = []): mixed
     {
-        return $this->owner()->get($id);
+        $askers = $this->askers;
+        $before = $this->needs;
+        $this->askers |= $asker;
+        $this->needs = '' === $asker ? null : $needs;
+
+        try {
+            return $this->owner()->get($id);
+        } finally {
+            $this->askers = $askers;
+            $this->needs = $before;
+        }
     }
 
     public function has(string $id): bool
@@ -159,16 +179,69 @@ final class ResolutionContext
         return $this->builder()->lazy($class, $this->owner());
     }
 
-    /** @param class-string $class */
-    public function autowire(string $class): object
+    /**
+     * @param class-string          $class
+     * @param string                $asker As in get().
+     * @param array<string, string> $needs As in get().
+     */
+    public function autowire(string $class, string $asker = '', array $needs = []): object
     {
-        return $this->builder()->build($class, $this->owner());
+        return $this->under(
+            askers: $asker,
+            needs: '' === $asker ? null : $needs,
+            build: fn(): object => $this->builder()->build($class, $this->owner()),
+        );
     }
 
-    /** Two containers may share one object of compiled definitions; their contexts tell them apart. */
-    public function serves(Container $container): bool
+    /** Whether building $id could ask for a service that is under construction: when in doubt, it could. */
+    public function mayNeed(string $id): bool
     {
-        return $this->container->get() === $container;
+        return null === $this->needs || '' !== trim(($this->needs[$id] ?? '') & $this->askers, "\0");
+    }
+
+    /**
+     * @template T
+     *
+     * @param string                     $askers The bits of what is under construction.
+     * @param array<string, string>|null $needs  As in mayNeed(): null when the constructor of a compiled service may be asking.
+     * @param \Closure(): T              $build
+     *
+     * @return T
+     */
+    public function under(string $askers, ?array $needs, \Closure $build): mixed
+    {
+        [$askersBefore, $needsBefore] = [$this->askers, $this->needs];
+        $this->askers |= $askers;
+        $this->needs = $needs;
+
+        try {
+            return $build();
+        } finally {
+            [$this->askers, $this->needs] = [$askersBefore, $needsBefore];
+        }
+    }
+
+    /** Builds what was asked for while another service is under construction. */
+    public function build(CompiledDefinitions $compiled, string $id): mixed
+    {
+        $needs = $this->needs;
+        $this->needs = null;
+
+        try {
+            return $compiled->resolve($id, $this);
+        } finally {
+            $this->needs = $needs;
+        }
+    }
+
+    /**
+     * Two containers may share one object of compiled definitions; their contexts tell them apart.
+     *
+     * @param \WeakReference<Container> $container PHP gives one reference to each object.
+     */
+    public function serves(\WeakReference $container): bool
+    {
+        return $this->container === $container;
     }
 
     private function builder(): InstanceBuilder

@@ -1,11 +1,11 @@
 # QD-V480-COMPLIANCE: kariricode/dependency-injection
 
 Quality record against KaririCode Specification 4.8.1 (§29.4), written from
-measured runs: the CI run of the pull request of the release at `d3dcde961afd86b57abf017868fc8c69582e79ff`
-(2026-12-22), [run 51121389342](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51121389342), on PHP 8.4.29 with
+measured runs: the CI run of the pull request of the release at `4384d0275bdd257be8d20b3894540a5769f230cf`
+(2026-12-22), [run 51142275989](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51142275989), on PHP 8.4.29 with
 KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
 `a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b`) and the
-tools locked in `devkit.lock`. The component version is 5.3.0, whose code is that of this revision.
+tools locked in `devkit.lock`. The component version is 5.3.1, whose code is that of this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -15,19 +15,19 @@ tools locked in `devkit.lock`. The component version is 5.3.0, whose code is tha
 
 | Check | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 167 files to fix | pass |
+| Code style | `composer cs-check` | 0 files to fix, @PER-CS3x0 | Found 0 of 168 files to fix | pass |
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
-| Complexity | `composer complexity` | §13 budgets | 313 methods within the §13 budgets of the Specification 4.8.0; 1 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 49 file(s) in 85 ms, 0 finding(s), 0 accepted by the baseline | pass |
-| Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | dependency-injection 30,165,386 (opcache) and 18,742,293 (jit), compiled-container 42,043,178 and 40,901,550 instructions per steady pass, PHP 8.4.28, recorded as the new baseline: −0.43%, +0.10%, −16.60% and −4.94% of that of 5.2.0 (local run; ADR-010, ADR-015) | pass |
-| Unit tests | `composer test` | every suite passes; failOn* set | 879 tests, 7686 assertions, on PHP 8.4 and on PHP 8.5 with the lowest dependencies | pass |
-| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 89%, mutation code coverage 99%, 171 escaped | pass |
+| Complexity | `composer complexity` | §13 budgets | 325 methods within the §13 budgets of the Specification 4.8.0; 1 accepted breaches | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 49 file(s) in 75 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | dependency-injection 30,130,776 (opcache) and 18,721,062 (jit), compiled-container 42,061,651 and 40,924,222 instructions per steady pass, PHP 8.4.28, −0.11%, −0.11%, +0.04% and +0.06% of the baseline of 5.3.0 (local run; ADR-010, ADR-015) | pass |
+| Unit tests | `composer test` | every suite passes; failOn* set | 914 tests, 7848 assertions, on PHP 8.4 and on PHP 8.5 with the lowest dependencies | pass |
+| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 88%, mutation code coverage 99%, 190 escaped | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 9 examples: 0 passed, 0 failed, 9 illustrative not run. | pass |
 
-PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty. Complexity accepts one legacy breach of the §13 budgets, listed in `tools/complexity-baseline.json` (§13.2). It warns that four classes are over the soft budget of 10 public methods: `BindingException` with 26, until 6.0.0 gives each failure its own class (ADR-010), `Container` with 23, `ResolutionContext` with 13 and `BindingRegistry` with 11. `psalm.xml` suppresses `MixedAssignment` (see the file).
+PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty. Complexity accepts one legacy breach of the §13 budgets, listed in `tools/complexity-baseline.json` (§13.2). It warns that four classes are over the soft budget of 10 public methods: `BindingException` with 26, until 6.0.0 gives each failure its own class (ADR-010), `Container` with 23, `ResolutionContext` with 16 and `BindingRegistry` with 11. `psalm.xml` suppresses `MixedAssignment` (see the file).
 
 The warning of `kcode spec:check` says that kcode 1.9.0 checks against the
 4.8.0 manifest it bundles while the component declares 4.8.1, a patch that

@@ -133,8 +133,11 @@ final class ContainerCompiler
             {%configure%
             }%methods%
 
-            /** First line, last line and id of each service built in the method of another. */
-            private const array IN_PLACE = %in_place%;
+            /** Method → first line, last line and id of each service built in it that is not its own. */
+            private const array PLACES = %places%;
+
+            /** Service → a bit for each one that building it builds and that asks for something at run time, itself included. */
+            private const array NEEDS = %needs%;
         }
 
         PHP;
@@ -207,6 +210,8 @@ final class ContainerCompiler
             $compiled[$binding->id] = $binding;
         }
 
+        $services = new ServiceCode(source: $source, bindings: $compiled, methods: $methodMap, graph: $check->graph);
+        $methods = $services->all();
         $unbound = array_filter(array: $methodMap, callback: static fn(string $id): bool => ! $source->bindings->has($id), mode: ARRAY_FILTER_USE_KEY);
         $code = strtr(self::TEMPLATE, [
             '%namespace%' => $namespace,
@@ -219,9 +224,10 @@ final class ContainerCompiler
             '%runtime_bindings%' => $this->exportMultilineList($runtime),
             '%runtime_contextual%' => $this->exportListMap($this->runtimeContextual($source)),
             '%configure%' => $this->configureBody($source),
-            '%in_place%' => ServiceCode::MARK . ServiceCode::MARK,
+            '%places%' => ServiceCode::MARK . ServiceCode::MARK,
             '%calls%' => $this->buildArms($methodMap),
-            '%methods%' => implode('', array_replace($methodMap, new ServiceCode(source: $source, bindings: $compiled, methods: $methodMap, graph: $check->graph)->all())),
+            '%methods%' => implode('', array_replace($methodMap, $methods)),
+            '%needs%' => $this->exportMap(array_map(ServiceCode::bytes(...), $services->needs())),
         ]);
         $code = $this->withPlaces($code);
         $this->assertParses($code);
@@ -243,7 +249,7 @@ final class ContainerCompiler
         return $arms;
     }
 
-    /** Takes the marks of ServiceCode out of the code, and writes the lines that each pair of them held at the empty one. */
+    /** Takes the marks of ServiceCode out of the code, and writes the lines that each pair of them held at the empty one, by method. */
     private function withPlaces(string $code): string
     {
         $parts = explode(ServiceCode::MARK, $code);
@@ -252,24 +258,33 @@ final class ContainerCompiler
         $open = [];
         $opened = 0;
         $places = [];
+        $method = '';
 
         // Code and marks take turns.
         foreach ($parts as $index => $part) {
             if (0 === $index % 2) {
                 $clean .= $part;
                 $line += substr_count($part, "\n");
+                $method = 1 === preg_match(pattern: '/.*private function (\w+)/s', subject: $part, matches: $found) ? $found[1] : $method;
             } elseif (']' === $part) {
                 [$order, $first, $id] = array_pop($open) ?? [0, 0, ''];
-                $places[$order] = "\n        [{$first}, {$line}, {$id}],";
+                $places[$method][$order] = "[{$first}, {$line}, {$id}]";
             } elseif ('' === $part) {
-                ksort($places);
-                $clean .= [] === $places ? '[]' : '[' . implode('', $places) . "\n    ]";
+                $clean .= $this->exportMap(array_map($this->inOrder(...), $places));
             } else {
                 $open[] = [$opened++, $line, substr($part, 1)];
             }
         }
 
         return $clean;
+    }
+
+    /** @param array<int, string> $places In the order in which they closed, by that in which they opened. */
+    private function inOrder(array $places): string
+    {
+        ksort($places);
+
+        return "[\n            " . implode(",\n            ", $places) . ",\n        ]";
     }
 
     // ── Class-level sections ─────────────────────────────────────────────
@@ -373,14 +388,20 @@ final class ContainerCompiler
     /** @param array<array-key, string> $map */
     private function exportStringMap(array $map): string
     {
+        return $this->exportMap(array_map(static fn(string $value): string => var_export($value, true), $map));
+    }
+
+    /** @param array<array-key, string> $map Key → the code of its value. */
+    private function exportMap(array $map): string
+    {
         if ([] === $map) {
             return '[]';
         }
 
         $lines = [];
 
-        foreach ($map as $key => $value) {
-            $lines[] = '        ' . var_export($key, true) . ' => ' . var_export($value, true) . ',';
+        foreach ($map as $key => $code) {
+            $lines[] = '        ' . var_export($key, true) . " => {$code},";
         }
 
         return "[\n" . implode("\n", $lines) . "\n    ]";

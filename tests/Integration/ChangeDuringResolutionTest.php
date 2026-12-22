@@ -11,6 +11,7 @@ use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
 use KaririCode\DependencyInjection\Provider\DeferredProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
@@ -38,6 +39,7 @@ use KaririCode\DependencyInjection\Tests\Support\Resolve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -343,6 +345,179 @@ final class ChangeDuringResolutionTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{bool, string, list<string>}> */
+    public static function cyclesClosedOnce(): iterable
+    {
+        foreach (self::modes() as $mode => [$compiled]) {
+            yield "{$mode}, by the first service" => [$compiled, 'first', ['first', 'middle', Hooked::class, 'first']];
+            yield "{$mode}, by one below it" => [$compiled, 'middle', ['first', 'middle', Hooked::class, 'middle']];
+            yield "{$mode}, by the one that asks" => [$compiled, Hooked::class, ['first', 'middle', Hooked::class, Hooked::class]];
+            yield "{$mode}, by another that needs it" => [$compiled, Graph::class, ['first', 'middle', Hooked::class, Graph::class, Hooked::class]];
+        }
+    }
+
+    /**
+     * A constructor that asks only once does not come round again, so a
+     * cycle that is not refused where it closes builds a service twice.
+     *
+     * @param list<string> $chain
+     */
+    #[Test]
+    #[DataProvider('cyclesClosedOnce')]
+    public function aCycleClosedOnceIsRefusedWhereItCloses(bool $compiled, string $asked, array $chain): void
+    {
+        $times = 0;
+        $container = self::container($compiled, static function (Container $c) use ($asked, &$times): void {
+            if (0 === $times++) {
+                $c->get($asked);
+            }
+        }, self::configureThree(...));
+
+        try {
+            $container->get('first');
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame($chain, $exception->chain);
+        }
+
+        self::assertSame(1, $times);
+    }
+
+    /** @return iterable<string, array{bool, string, list<string>}> */
+    public static function cyclesThroughAFactory(): iterable
+    {
+        foreach (self::modes() as $mode => [$compiled]) {
+            yield "{$mode}, by the first service" => [$compiled, 'first', ['first', 'middle', 'given', 'first']];
+            yield "{$mode}, by the one that asked for it" => [$compiled, 'middle', ['first', 'middle', 'given', 'middle']];
+            yield "{$mode}, by another that needs it" => [$compiled, 'other', ['first', 'middle', 'given', 'other', 'middle']];
+        }
+    }
+
+    /**
+     * The compiler does not see what a factory asks for.
+     *
+     * @param list<string> $chain
+     */
+    #[Test]
+    #[DataProvider('cyclesThroughAFactory')]
+    public function aCycleThroughAFactoryIsRefusedWhereItCloses(bool $compiled, string $asked, array $chain): void
+    {
+        $times = 0;
+        $container = self::given($compiled, static function (Container $c) use ($asked, &$times): mixed {
+            return 0 === $times++ ? $c->get($asked) : null;
+        });
+
+        try {
+            $container->get('first');
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame($chain, $exception->chain);
+        }
+
+        self::assertSame(1, $times);
+    }
+
+    /**
+     * What waits for a factory is under construction for the factories below it too.
+     *
+     * @param \Closure(Container): void $inner Binds 'inner', which asks for something at run time as well.
+     */
+    #[Test]
+    #[DataProvider('innerAskers')]
+    public function aCycleThroughTwoFactoriesIsRefusedWhereItCloses(bool $compiled, \Closure $inner): void
+    {
+        $times = 0;
+        $given = static fn(Container $c): mixed => $c->get('inner');
+        $atRunTime = static function (Container $c) use (&$times): void {
+            $again = static function (ContainerInterface $c) use (&$times): After {
+                if (0 === $times++) {
+                    $c->get('middle');
+                }
+
+                return new After(new FileLogger());
+            };
+            $c->singleton('given within', $again);
+            $c->when(LateGraph::class)->needs(After::class)->give($again);
+        };
+        $container = self::given($compiled, $given, static function (Container $c) use ($inner, $atRunTime): void {
+            $inner($c);
+            $atRunTime($c);
+        });
+
+        if ($compiled) {
+            $atRunTime($container);
+        }
+
+        try {
+            $container->get('first');
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame(['first', 'middle', 'given', 'inner'], \array_slice(array: $exception->chain, offset: 0, length: 4));
+            self::assertSame('middle', $exception->chain[\count($exception->chain) - 1]);
+        }
+
+        self::assertSame(1, $times);
+    }
+
+    /** @return iterable<string, array{bool, \Closure(Container): void}> */
+    public static function innerAskers(): iterable
+    {
+        foreach (self::modes() as $mode => [$compiled]) {
+            yield "{$mode}, one that needs a factory" => [$compiled, static fn(Container $c) => $c->singleton('inner', 'given within')];
+            yield "{$mode}, one with a dependency that a closure chooses" => [$compiled, static fn(Container $c) => $c->singleton('inner', LateGraph::class)];
+        }
+    }
+
+    /** A constructor that survives a refusal is still under construction. */
+    #[Test]
+    #[DataProvider('modes')]
+    public function aConstructorThatGoesOnIsRefusedAgain(bool $compiled): void
+    {
+        $refused = [];
+        $container = self::container($compiled, static function (Container $c) use (&$refused): void {
+            foreach ([Graph::class, 'middle', Hooked::class, 'first'] as $id) {
+                try {
+                    $c->get($id);
+                } catch (DependencyInjectionException $exception) {
+                    $refused[] = [$id, $exception->getCode()];
+                }
+            }
+        }, self::configureThree(...));
+
+        $container->get('first');
+
+        self::assertSame([[Graph::class, 3150], ['middle', 3150], [Hooked::class, 3150], ['first', 3150]], $refused);
+    }
+
+    /** What cannot need a service under construction is built as directly as the first one: the call stack shows it. */
+    #[Test]
+    public function whatIsAskedForFromWithinIsBuiltWithoutTheContainer(): void
+    {
+        $gets = [];
+        $asks = static function (Container $c, string $id) use (&$gets): mixed {
+            $gets[] = \count(array_filter(debug_backtrace(), static fn(array $frame): bool => Container::class === ($frame['class'] ?? null) && 'get' === $frame['function']));
+
+            return 1 === \count($gets) ? $c->get($id) : null;
+        };
+        $hooked = static fn(Container $c) => $asks($c, After::class);
+        $constructor = self::container(true, $hooked, static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+            $c->singleton(Hooked::class);
+            $c->singleton(After::class);
+            $c->singleton(LateGraph::class);
+        });
+        $constructor->get(LateGraph::class);
+
+        self::assertSame([1, 2], $gets);
+
+        $gets = [];
+        $factory = self::given(true, static fn(Container $c): mixed => $asks($c, LateGraph::class));
+        $factory->instance(Hook::class, new Hook($hooked));
+        $factory->get('first');
+
+        self::assertSame([2, 3], $gets);
+    }
+
     #[Test]
     #[DataProvider('modes')]
     public function aContainerWorksAfterACycleOrAFailure(bool $compiled): void
@@ -418,6 +593,37 @@ final class ChangeDuringResolutionTest extends TestCase
         $configure($source);
 
         return Compile::definitions($source);
+    }
+
+    private static function configureThree(Container $container): void
+    {
+        self::configure($container);
+        $container->singleton('first', 'middle');
+        $container->singleton('middle', LateGraph::class);
+    }
+
+    /**
+     * Two compiled services, 'first' and 'middle', above one that a factory gives at run time.
+     *
+     * @param \Closure(Container): mixed      $factory
+     * @param (\Closure(Container): void)|null $more
+     */
+    private static function given(bool $compiled, \Closure $factory, ?\Closure $more = null): Container
+    {
+        $container = self::container($compiled, static fn() => null, static function (Container $c) use ($factory, $more): void {
+            self::configure($c);
+            null === $more || $more($c);
+            $c->singleton('first', 'middle');
+            $c->singleton('middle', 'given');
+            $c->singleton('other', 'middle');
+            $c->singleton('given', $factory);
+        });
+
+        if ($compiled) {
+            $container->singleton('given', $factory);
+        }
+
+        return $container;
     }
 
     private static function configure(Container $container): void

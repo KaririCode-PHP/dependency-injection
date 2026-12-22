@@ -63,6 +63,15 @@ final class ServiceCode
     /** @var array<string, bool> Class → whether building it runs code of its own. */
     private array $runsCode = [];
 
+    /** @var array<string, int> The services that ask for something at run time, each with the number of its bit. */
+    private array $askers = [];
+
+    /** @var array<string, string> */
+    private array $needs = [];
+
+    /** The service being written, in its own method or in place. */
+    private string $writing = '';
+
     // Of the method being written: how deep it is, how deep it may go, and where it finds the shared services.
     private int $level = 0;
     private int $deepest = 0;
@@ -96,6 +105,56 @@ final class ServiceCode
         return $this->code;
     }
 
+    /**
+     * What a service that asks at run time gets may ask the container in its
+     * turn. A cycle closes when that needs the service that asked.
+     *
+     * @return array<string, string> Id → a bit for each service that asks at run time and that building this one builds, itself included; read after all().
+     */
+    public function needs(): array
+    {
+        $needs = [];
+
+        foreach ($this->bindings as $binding) {
+            $needs[$binding->id] = $this->bitsOf($binding->id);
+        }
+
+        return array_filter($needs, static fn(string $bits): bool => '' !== $bits);
+    }
+
+    private function bitsOf(string $id): string
+    {
+        if (! isset($this->needs[$id])) {
+            $bits = isset($this->askers[$id]) ? self::bit($this->askers[$id]) : '';
+
+            foreach ($this->graph[$id] ?? [] as $dependency) {
+                $bits |= $this->bitsOf($dependency);
+            }
+
+            $this->needs[$id] = $bits;
+        }
+
+        return $this->needs[$id];
+    }
+
+    private static function bit(int $number): string
+    {
+        return str_repeat("\0", intdiv($number, 8)) . \chr(1 << $number % 8);
+    }
+
+    /** The arguments that tell the context who asks at run time. */
+    private function asker(): string
+    {
+        $bit = self::bit($this->askers[$this->writing] ??= \count($this->askers));
+
+        return ', ' . self::bytes($bit) . ', self::NEEDS';
+    }
+
+    public static function bytes(string $bits): string
+    {
+        return '"\x' . implode('\x', str_split(bin2hex($bits), 2)) . '"';
+    }
+
     /** What building a service would build if nothing were shared: always more than any of its dependencies. */
     private function sizeOf(string $id): float
     {
@@ -123,9 +182,9 @@ final class ServiceCode
         }
 
         $this->code[$binding->id] = '';
-        $caller = [$this->level, $this->deepest, $this->shared, $this->direct];
+        $caller = [$this->level, $this->deepest, $this->shared, $this->direct, $this->writing];
         $this->code[$binding->id] = $this->method($binding);
-        [$this->level, $this->deepest, $this->shared, $this->direct] = $caller;
+        [$this->level, $this->deepest, $this->shared, $this->direct, $this->writing] = $caller;
     }
 
     private function method(Binding $binding): string
@@ -140,6 +199,7 @@ final class ServiceCode
         // A closure would copy the array that $s refers to.
         $this->shared = $scoped ? '$c->shared' : '$s';
         $this->direct = false;
+        $this->writing = $binding->id;
 
         $body = match ($binding->scope) {
             Scope::Transient => $this->transient($binding),
@@ -232,7 +292,7 @@ final class ServiceCode
         $arguments = $this->arguments($concrete);
         $this->direct = $this->direct && null !== $arguments && ! $this->runsCode($concrete);
 
-        return null === $arguments ? "\$c->autowire({$class}::class)" : $this->construction($class, $arguments);
+        return null === $arguments ? "\$c->autowire({$class}::class{$this->asker()})" : $this->construction($class, $arguments);
     }
 
     /** @param class-string $class */
@@ -271,7 +331,7 @@ final class ServiceCode
         if (null === $binding) {
             $this->direct = false;
 
-            return "{$this->shared}[{$key}] ?? \$c->get({$key})";
+            return "{$this->shared}[{$key}] ?? \$c->get({$key}{$this->asker()})";
         }
 
         if ($this->direct || (Scope::Singleton === $binding->scope && ! $nullable)) {
@@ -322,10 +382,13 @@ final class ServiceCode
             return null;
         }
 
+        $consumer = $this->writing;
+        $this->writing = $binding->id;
         $this->written[$binding->id] = true;
         ++$this->level;
         $code = $this->build($binding);
         --$this->level;
+        $this->writing = $consumer;
 
         // As its own method does, one that is not shared is decorated when code that ran meanwhile asked for it. One
         // variable is enough for them all: each is read as soon as it is written.
@@ -411,7 +474,7 @@ final class ServiceCode
         $fallback = $parameter->optional ? $this->exportDefault($parameter) : 'null';
         $id = var_export($type, true);
 
-        return null === $fallback ? null : "(\$c->has({$id}) ? \$c->get({$id}) : {$fallback})";
+        return null === $fallback ? null : "(\$c->has({$id}) ? \$c->get({$id}{$this->asker()}) : {$fallback})";
     }
 
     // ── Default values ───────────────────────────────────────────────────
