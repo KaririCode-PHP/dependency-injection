@@ -19,11 +19,9 @@ use Psr\Container\ContainerInterface;
  * nullable; otherwise ContainerException 3111. A variadic receives only an
  * explicit override. Constructor plans are cached per class.
  *
- * Preconditions: beginResolving()/endResolving() wrap every build; a class
- * already on the stack raises CircularDependencyException 3150.
+ * Preconditions: the container that is passed finds the cycles (3150).
  *
- * Thread-safety: plan cache and stack are per instance; not for concurrent
- * use.
+ * Thread-safety: the plan cache is per instance; Fibers may share it.
  *
  * Side effects: fills the plan cache; resolving a dependency may build it.
  *
@@ -121,6 +119,9 @@ final class AutoWiringResolver
 
     // ── Class-level cycle guard ──────────────────────────────────────────
 
+    /**
+     * @deprecated 5.2.0 Removed in 6.0.0: the container guards by id and by call stack, which tells a cycle from another Fiber's work (ADR-013).
+     */
     public function beginResolving(string $class): void
     {
         if (\in_array(needle: $class, haystack: $this->stack, strict: true)) {
@@ -130,6 +131,9 @@ final class AutoWiringResolver
         $this->stack[] = $class;
     }
 
+    /**
+     * @deprecated 5.2.0 Removed in 6.0.0, with beginResolving() (ADR-013).
+     */
     public function endResolving(string $class): void
     {
         if (end($this->stack) === $class) {

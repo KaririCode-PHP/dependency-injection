@@ -193,4 +193,16 @@ final class ContainerLifecycleTest extends TestCase
         self::assertInstanceOf(SmtpMailer::class, $this->container->get('mailer.alias'));
         self::assertSame([1, 1], [$provider->registered, $provider->booted]);
     }
+
+    #[Test]
+    public function anInstanceComesBeforeADeferredProvider(): void
+    {
+        $provider = new DeferredMailProvider();
+        $mailer = new SmtpMailer(new FileLogger(), new MemoryCache());
+        $this->container->addProvider($provider);
+        $this->container->instance(MailerInterface::class, $mailer);
+
+        self::assertSame($mailer, $this->container->get(MailerInterface::class));
+        self::assertSame(0, $provider->registered);
+    }
 }

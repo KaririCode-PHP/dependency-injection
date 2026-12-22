@@ -17,9 +17,13 @@ use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
 use KaririCode\DependencyInjection\Tests\Fixture\Mode;
 use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithConstantDefaults;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInheritedConstants;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInterfaceDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithObjectDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +43,7 @@ final class ContainerCompilerTest extends TestCase
 
         self::assertSame($code, $this->compiler->generate($this->configured()->freeze(), 'Services', 'App\\Compiled'));
         self::assertNotSame([], token_get_all($code, TOKEN_PARSE));
-        self::assertStringContainsString('final class Services implements CompiledDefinitions', $code);
+        self::assertStringContainsString('final class Services implements CompiledBindings', $code);
         self::assertStringContainsString('namespace App\\Compiled;', $code);
     }
 
@@ -48,8 +52,8 @@ final class ContainerCompilerTest extends TestCase
     {
         $code = $this->compiler->generate($this->configured()->freeze());
 
-        self::assertStringContainsString('new \\' . SmtpMailer::class . '($c->get(', $code);
-        self::assertStringContainsString("\$c->singleton('" . LoggerInterface::class . "'", str_replace('\\\\', '\\', $code));
+        self::assertStringContainsString('new \\' . SmtpMailer::class . '($c->', $code);
+        self::assertStringContainsString("return \$c->shared['" . LoggerInterface::class . "'] = new \\", str_replace('\\\\', '\\', $code));
     }
 
     #[Test]
@@ -70,13 +74,15 @@ final class ContainerCompilerTest extends TestCase
     public function argumentsThatCannotBeExpressedFallBackToAutowiring(): void
     {
         $container = new Container();
+        $container->bind(ServiceWithInterfaceDefault::class);
         $container->bind(ServiceWithObjectDefault::class);
         $container->bind(RedisCache::class);
         $container->when(RedisCache::class)->needs(LoggerInterface::class)->give(static fn(): CustomLogger => new CustomLogger());
 
         $code = str_replace('\\\\', '\\', $this->compiler->generate($container->freeze()));
 
-        self::assertStringContainsString('$c->autowire(\\' . ServiceWithObjectDefault::class . '::class)', $code);
+        self::assertStringContainsString('$c->autowire(\\' . ServiceWithInterfaceDefault::class . '::class)', $code);
+        self::assertStringContainsString('new \\' . ServiceWithObjectDefault::class . '(($c->direct ? $this->service', $code, 'the class of the default can be built, so it is');
         self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class)', $code);
     }
 
@@ -92,6 +98,32 @@ final class ContainerCompilerTest extends TestCase
         self::assertStringContainsString('\\' . Mode::class . '::Fast', $code);
         self::assertStringContainsString("['retries' => 3]", $code);
         self::assertStringContainsString('\\PHP_INT_MAX', $code);
+    }
+
+    #[Test]
+    public function aConstantIsNamedWhereItCanBeReadAndWrittenAsItsValueElsewhere(): void
+    {
+        $configure = static fn(Container $c) => $c->bind(ServiceWithConstantDefaults::class);
+        $container = new Container();
+        $configure($container);
+
+        $arguments = implode(', ', [
+            "'private'",
+            '3',
+            '\\' . ServiceWithInheritedConstants::class . '::REGION',
+            '\\' . ConfiguredService::class . '::DEFAULT_NAME',
+            '\\KaririCode\\DependencyInjection\\Tests\\Fixture\\CHANNEL',
+            '\\PHP_INT_SIZE',
+            '\\DIRECTORY_SEPARATOR',
+        ]);
+        self::assertStringContainsString(
+            'new \\' . ServiceWithConstantDefaults::class . "({$arguments})",
+            $this->compiler->generate($container->freeze()),
+        );
+        self::assertEquals(
+            $container->get(ServiceWithConstantDefaults::class),
+            Compile::container($configure)->get(ServiceWithConstantDefaults::class),
+        );
     }
 
     #[Test]

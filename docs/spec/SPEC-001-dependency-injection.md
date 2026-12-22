@@ -48,19 +48,22 @@ get(id):
   catch NotFoundException e  → e.serviceId == id ? e : ContainerException 3115 (previous e)
   catch DI exception         → as is
   catch Throwable            → ContainerException 3112
-  if the guard is empty (outermost call) → dispatch ResolutionFailed(id, code, class)
+  if this call stack resolves nothing else (outermost call) → dispatch ResolutionFailed(id, code, class)
   throw
 
 resolve(id):
   1. singletons[id]                  → return
   2. id in instances (instance())   → return, null included
   3. deferred provider owns id      → register + boot it, resolve(id) again
-  4. id under resolution            → CircularDependencyException 3150 (full chain)
-  5. compiled definitions has(id)   → compiled->resolve(id, context)
-  6. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember()
-  7. instantiable class             → auto-wire, decorate
-  8. otherwise                      → NotFoundException 3110 / 3114
-  steps 5–7 run under the guard (released in finally); afterwards
+  4. compiled, direct context       → compiled->resolve(id, direct); no guard and no event
+  5. the container's own ids        → the container
+  6. id resolved by this call stack → CircularDependencyException 3150 (full chain)
+  7. compiled definitions has(id)   → compiled->resolve(id, asking)
+  8. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember()
+  9. compiled autowires(id)         → compiled->resolve(id, asking)
+ 10. instantiable class             → auto-wire, decorate
+ 11. otherwise                      → NotFoundException 3110 / 3114
+  steps 7–10 run with the id marked (released in finally); afterwards
   dispatch ServiceResolved(id, nanoseconds)
 ```
 
@@ -92,7 +95,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ### 3.3 Compiled definitions
 
-`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`.
+`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`. `CompiledBindings` adds `binding()`, the binding that a service was compiled from, and `autowires()`, the classes without a binding that were compiled because a bound service needs them (ADR-013).
 
 ### 3.4 Events (PSR-14)
 
@@ -124,14 +127,17 @@ The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3
 
 | Binding | Generated code |
 |---|---|
-| Class, arguments known at build time | `new \Class($c->get('Dep'), \Class::CONST, \Enum::Case, ['k' => 1])` |
+| Class, arguments known at build time | `new \Class($c->shared['Dep'] ?? $this->service1($c), \Class::CONST, \Enum::Case, ['k' => 1])` |
+| Dependency given at run time | `$c->shared['Dep'] ?? $c->get('Dep')` |
 | Class with a closure contextual binding or an object default | `$c->autowire(\Class::class)` |
 | Class, lazy | `$c->lazy(\Class::class)` |
-| Alias | `$c->get('target')` |
-| Singleton / Scoped | wrapped in `$c->singleton(…)` / `$c->scoped(…)` |
+| Alias | the code of its target |
+| Singleton / Scoped | `$c->shared['id'] = …` / `$c->scoped(…)` |
+| Class without a binding that a compiled service needs | a method of its own → `AUTOWIRED_MAP` |
 | Factory closure, pre-built object | not compiled → `RUNTIME_BINDINGS` |
 | Closure contextual binding | not compiled → `RUNTIME_CONTEXTUAL` |
-| Decorators, class-name contextual bindings | replayed in `configure()` |
+| Decorators | written around the service, and replayed in `configure()` for the asking context |
+| Class-name contextual bindings | written as arguments, and replayed in `configure()` |
 | Tags | `TAG_MAP` |
 
 `instance()` values are never written to the generated file (they often carry secrets). Output is deterministic (sorted ids, no timestamp), follows PER-CS, passes `token_get_all(TOKEN_PARSE)` and is written atomically (temporary file and `rename`), then invalidated in OPcache. Ids are exported with `var_export()`.
@@ -256,22 +262,22 @@ Status: PASS (QD-V433; CI run 46090340366).
 
 ## 11. Performance
 
-`composer bench`: median of 7 runs × 300,000 `get()` calls, single-core Intel Xeon 2.8 GHz VM, PHP 8.4.26, OPcache on, only `opcache` and `tokenizer` loaded (coverage extensions distort timings). Ranges cover two JIT-off runs.
+`composer bench`: median of 7 runs × 300,000 `get()` calls, 2-core VM, PHP 8.4.28, OPcache on, no coverage extension. Ranges cover two JIT-off runs.
 
 | Scenario | JIT off: runtime → compiled | JIT tracing: runtime → compiled |
 |---|---|---|
-| Singleton (cached) | 50–55 → 50–53 ns | 19 → 19 ns |
-| Transient, 2 dependencies | 2.37–2.39 → 1.04–1.21 µs (2.0–2.3×) | 1.32 → 0.85 µs (1.55×) |
-| Transient, no dependencies | 0.76–0.82 → 0.42–0.44 µs (1.8–1.9×) | 0.48 → 0.32 µs (1.5×) |
-| Lazy ghost (uninitialised) | 0.86–0.91 → 0.91–0.93 µs (≈1.0×) | 0.61 → 0.71 µs (0.87×) |
+| Singleton (cached) | 29–31 → 32–33 ns | 8 → 9 ns |
+| Transient, 2 dependencies | 1.51–1.62 → 0.28–0.35 µs (4.6–5.4×) | 0.94 → 0.29 µs (3.3×) |
+| Transient, no dependencies | 0.40–0.41 → 0.19 µs (2.1–2.2×) | 0.31 → 0.16 µs (2.0×) |
+| Lazy ghost (uninitialised) | 0.66–0.70 → 0.50–0.53 µs (1.3×) | 0.46 → 0.44 µs (1.0×) |
 
-Compilation pays off for transient graphs; cached singletons cost the same in both modes; lazy ghost creation gains nothing. Events cost nothing without a dispatcher (ADR-006). No cross-container comparison was run.
+`benchmarks/competition` measures the same graph in Symfony, PHP-DI, Nette, Laravel, League and Pimple; its README has the results and the protocol. Events cost nothing without a dispatcher (ADR-006), and a container with one uses the asking context of ADR-013.
 
 ---
 
 ## 12. Known Limitations and Blockers
 
-- **Coroutines**: resolution writes caches; warm singletons before sharing a container, and give each unit of work its own scope.
+- **Fibers** share a container (ADR-013). Outside any Fiber, a constructor that runs Fibers to completion must not let them ask for the service under construction. A **Swoole coroutine** is not a Fiber: build the shared services before sharing the container, and serve one request at a time with it.
 - **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
 - **Decorators** apply to instances created after registration.
 - **Compiled mode**: factories, pre-built objects, closure contextual bindings and `instance()` values are runtime-only (`missingRuntimeBindings()`).
@@ -285,17 +291,17 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 5 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext` |
+| Core/Compiler/ | 9 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ContainerCompiler`, `FailureOrigin`, `GraphCheck`, `ResolutionContext`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 11 | `DependencyInjectionException` (interface), `DiCode` and nine exceptions |
 | Integration/ | 1 | `ClassDiscoveryBridge` |
 | Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
-| Core/Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
+| Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **40** | 4 450 lines |
-| tests | 83 | 29 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **45** | 5 047 lines |
+| tests | 93 | 31 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 

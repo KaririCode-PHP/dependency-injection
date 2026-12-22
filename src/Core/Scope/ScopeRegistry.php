@@ -10,15 +10,18 @@ use KaririCode\DependencyInjection\Exception\ScopeException;
  * Named scopes and the instances cached in each one.
  *
  * Scopes are flat and independent: ending 'request' releases only what was
- * cached under 'request'.
+ * cached under 'request'. A scope belongs to the Fiber that began it, so two
+ * requests served at once each have their own 'request'; one begun outside
+ * any Fiber is seen by all of them (ADR-013).
  *
- * Preconditions: begin() before resolving scoped services; begin() of an
- * active scope throws 3121 and access to an inactive one 3120; isActive() is
- * the non-throwing query and find() returns null for an absent instance.
+ * Preconditions: begin() before resolving scoped services; begin() of a
+ * scope that the same Fiber already began throws 3121 and access to an
+ * inactive one 3120; isActive() is the non-throwing query and find() returns
+ * null for an absent instance.
  *
- * Thread-safety: not coroutine-aware; long-running runtimes begin and end a
- * scope per unit of work and never interleave two units that share a scope
- * name on one container.
+ * Thread-safety: Fibers may interleave. What a Fiber began is released when
+ * it ends the scope or is destroyed. A Swoole coroutine is not a Fiber:
+ * there, one container serves one request at a time.
  *
  * Side effects: begin(), end(), remember(), forget() and clear() change the
  * cached instances.
@@ -29,7 +32,7 @@ use KaririCode\DependencyInjection\Exception\ScopeException;
  *     $context = $scopes->remember('request', RequestContext::class, fn() => new RequestContext());
  *     $scopes->end('request');
  *
- * References: Spec V4.3.3 §12 (concurrency and state safety).
+ * References: Spec V4.3.3 §12 (concurrency and state safety); ADR-013.
  *
  * @since 4.0.0
  *
@@ -37,12 +40,118 @@ use KaririCode\DependencyInjection\Exception\ScopeException;
  */
 final class ScopeRegistry
 {
-    /** @var array<string, array<string, mixed>> scope → (id → instance) */
+    /** @var array<string, array<string, mixed>> scope → (id → instance), begun outside any Fiber */
     private array $instances = [];
+
+    /** @var \WeakMap<object, self>|null The scopes that each Fiber began. */
+    private ?\WeakMap $fibers = null;
 
     // ── Lifecycle ────────────────────────────────────────────────────────
 
     public function begin(string $scope): void
+    {
+        $fiber = \Fiber::getCurrent();
+
+        if (! $fiber instanceof \Fiber) {
+            $this->open($scope);
+
+            return;
+        }
+
+        $own = $this->ofThisFiber() ?? new self();
+        $own->open($scope);
+
+        /** @var \WeakMap<object, self> $fibers Psalm does not infer the types of an empty map (E-077) */
+        $fibers = $this->fibers ?? new \WeakMap();
+        $fibers[$fiber] = $own;
+        $this->fibers = $fibers;
+    }
+
+    public function end(string $scope): void
+    {
+        $owner = $this->ownerOf($scope);
+
+        if (! isset($owner->instances[$scope])) {
+            throw ScopeException::notActive($scope);
+        }
+
+        unset($owner->instances[$scope]);
+    }
+
+    public function isActive(string $scope): bool
+    {
+        return isset($this->ownerOf($scope)->instances[$scope]);
+    }
+
+    /** @return list<string> The scopes this Fiber sees. */
+    public function activeScopes(): array
+    {
+        return array_keys(($this->ofThisFiber()->instances ?? []) + $this->instances);
+    }
+
+    /** Ends every scope, those of every Fiber included. */
+    public function clear(): void
+    {
+        $this->instances = [];
+        $this->fibers = null;
+    }
+
+    // ── Instances ────────────────────────────────────────────────────────
+
+    /** @param \Closure(): mixed $factory */
+    public function remember(string $scope, string $id, \Closure $factory): mixed
+    {
+        $owner = $this->ownerOf($scope);
+
+        if (! isset($owner->instances[$scope])) {
+            throw ScopeException::notActive($scope);
+        }
+
+        if (\array_key_exists($id, $owner->instances[$scope])) {
+            return $owner->instances[$scope][$id];
+        }
+
+        $instance = $factory();
+
+        // The factory may have ended the scope, or suspended while another Fiber built the same instance.
+        if (! isset($owner->instances[$scope])) {
+            return $instance;
+        }
+
+        return $owner->instances[$scope][$id] ??= $instance;
+    }
+
+    /** Drops the cached instance of $id from every scope. */
+    public function forget(string $id): void
+    {
+        foreach (array_keys($this->instances) as $scope) {
+            unset($this->instances[$scope][$id]);
+        }
+
+        foreach ($this->fibers ?? [] as $registry) {
+            $registry->forget($id);
+        }
+    }
+
+    public function has(string $scope, string $id): bool
+    {
+        return \array_key_exists($id, $this->ownerOf($scope)->instances[$scope] ?? []);
+    }
+
+    public function find(string $scope, string $id): mixed
+    {
+        $owner = $this->ownerOf($scope);
+
+        if (! isset($owner->instances[$scope])) {
+            throw ScopeException::notActive($scope);
+        }
+
+        return $owner->instances[$scope][$id] ?? null;
+    }
+
+    // ── Fibers ───────────────────────────────────────────────────────────
+
+    private function open(string $scope): void
     {
         if (isset($this->instances[$scope])) {
             throw ScopeException::alreadyActive($scope);
@@ -51,76 +160,22 @@ final class ScopeRegistry
         $this->instances[$scope] = [];
     }
 
-    public function end(string $scope): void
+    /** The registry that holds the scope for this Fiber: its own when it began it, and this one when not. */
+    private function ownerOf(string $scope): self
     {
-        if (! isset($this->instances[$scope])) {
-            throw ScopeException::notActive($scope);
+        $own = $this->ofThisFiber();
+
+        return isset($own->instances[$scope]) ? $own : $this;
+    }
+
+    private function ofThisFiber(): ?self
+    {
+        if (null === $this->fibers) {
+            return null;
         }
 
-        unset($this->instances[$scope]);
-    }
+        $fiber = \Fiber::getCurrent();
 
-    public function isActive(string $scope): bool
-    {
-        return isset($this->instances[$scope]);
-    }
-
-    /** @return list<string> */
-    public function activeScopes(): array
-    {
-        return array_keys($this->instances);
-    }
-
-    public function clear(): void
-    {
-        $this->instances = [];
-    }
-
-    // ── Instance cache ───────────────────────────────────────────────────
-
-    /**
-     * Get-or-create: $factory runs at most once per id while $scope is active.
-     *
-     * @param \Closure(): mixed $factory
-     */
-    public function remember(string $scope, string $id, \Closure $factory): mixed
-    {
-        if (! isset($this->instances[$scope])) {
-            throw ScopeException::notActive($scope);
-        }
-
-        if (\array_key_exists($id, $this->instances[$scope])) {
-            return $this->instances[$scope][$id];
-        }
-
-        $instance = $factory();
-
-        if (isset($this->instances[$scope])) {
-            $this->instances[$scope][$id] = $instance;
-        }
-
-        return $instance;
-    }
-
-    /** Drops $id from every active scope (used when a binding is replaced). */
-    public function forget(string $id): void
-    {
-        foreach ($this->instances as $scope => $instances) {
-            unset($this->instances[$scope][$id]);
-        }
-    }
-
-    public function has(string $scope, string $id): bool
-    {
-        return isset($this->instances[$scope]) && \array_key_exists($id, $this->instances[$scope]);
-    }
-
-    public function find(string $scope, string $id): mixed
-    {
-        if (! isset($this->instances[$scope])) {
-            throw ScopeException::notActive($scope);
-        }
-
-        return $this->instances[$scope][$id] ?? null;
+        return $fiber instanceof \Fiber ? $this->fibers[$fiber] ?? null : null;
     }
 }

@@ -175,6 +175,6 @@ final class GraphCheckTest extends TestCase
         $container = new Container();
         $configure($container);
 
-        self::assertStringContainsString('implements CompiledDefinitions', new ContainerCompiler()->generate($container->freeze()));
+        self::assertStringContainsString('implements CompiledBindings', new ContainerCompiler()->generate($container->freeze()));
     }
 }

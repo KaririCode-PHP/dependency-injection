@@ -9,11 +9,12 @@ declare(strict_types=1);
 // on the line kcode suggests (^0.29), as in kariricode/property-inspector.
 return [
     // Specification 4.8.1 §13.4: the README's performance figures rest on
-    // this workload; kcode perf:cachegrind gates its instructions, with
-    // OPcache and with JIT, against the baseline (ADR-010).
+    // these workloads; kcode perf:cachegrind gates their instructions, with
+    // OPcache and with JIT, against the baseline (ADR-010, ADR-013).
     'performance' => [
         'benchmarks' => [
             'dependency-injection' => ['script' => 'tools/quality/devkit-instructions.php'],
+            'compiled-container' => ['script' => 'tools/quality/devkit-instructions-compiled.php'],
         ],
         'modes' => ['opcache', 'jit'],
         'tolerance' => 0.01,

@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\DependencyInjection\Core\Resolution;
+
+use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
+use KaririCode\DependencyInjection\Core\Lazy\LazyFactory;
+use Psr\Container\ContainerInterface;
+
+/**
+ * Builds objects for the container and for compiled services: constructor
+ * arguments, lazy ghosts and decorators.
+ *
+ * Preconditions: built by Container, which owns caching and cycle detection
+ * and is passed to each call, so that the two do not hold each other.
+ *
+ * Thread-safety: holds no state of a build, so several Fibers may build at
+ * once.
+ *
+ * Side effects: runs constructors, and asks the container for what they
+ * need.
+ *
+ * Example:
+ *
+ *     $mailer = $builder->build(SmtpMailer::class, $container);
+ *
+ * References: ADR-002, ADR-013.
+ *
+ * @since 5.2.0
+ *
+ * @internal Shared by Container and ResolutionContext.
+ */
+final class InstanceBuilder
+{
+    private ?LazyFactory $lazyFactory = null;
+
+    public function __construct(
+        private readonly AutoWiringResolver $resolver,
+        private readonly DecoratorRegistry $decorators,
+    ) {}
+
+    /**
+     * @param class-string         $class
+     * @param array<string, mixed> $overrides
+     */
+    public function build(string $class, ContainerInterface $container, array $overrides = []): object
+    {
+        /** @psalm-suppress MixedMethodCall Psalm cannot type the constructor of a class known only as a class-string; building any class is the container's job (E-077) */
+        return new $class(...$this->resolver->resolveParameters(class: $class, container: $container, overrides: $overrides));
+    }
+
+    /** @param class-string $class */
+    public function lazy(string $class, ContainerInterface $container): object
+    {
+        $this->lazyFactory ??= new LazyFactory();
+
+        return $this->lazyFactory->lazyConstruct($class, fn(): array => $this->resolver->resolveParameters($class, $container));
+    }
+
+    public function decorate(string $id, mixed $instance, ContainerInterface $container): mixed
+    {
+        if (! \is_object($instance) || ! $this->decorators->has($id)) {
+            return $instance;
+        }
+
+        foreach ($this->decorators->chainFor($id) as $decorator) {
+            $instance = $this->build(class: $decorator['class'], container: $container, overrides: [$decorator['parameter'] => $instance]);
+        }
+
+        return $instance;
+    }
+}
