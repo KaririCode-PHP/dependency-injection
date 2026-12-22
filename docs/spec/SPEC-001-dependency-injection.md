@@ -53,10 +53,10 @@ get(id):
 
 resolve(id):
   1. singletons[id]                  → return
-  2. id in instances (instance())   → return, null included
-  3. deferred provider owns id      → register + boot it, resolve(id) again
-  4. compiled, direct context, and
+  2. compiled, direct context, and
      no graph under construction    → compiled->resolve(id, direct); no mark and no event
+  3. id in instances (instance())   → return, null included
+  4. deferred provider owns id      → register + boot it, resolve(id) again
   5. the container's own ids        → the container
   6. id resolved by this call stack → CircularDependencyException 3150 (full chain)
   7. compiled definitions has(id), and nothing took its place at run time
@@ -140,12 +140,13 @@ The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3
 
 | Binding | Generated code |
 |---|---|
-| Class, arguments known at build time | `new \Class($c->shared['Dep'] ?? $this->service1($c), \Class::CONST, \Enum::Case, ['k' => 1])` |
-| Dependency given at run time | `$c->shared['Dep'] ?? $c->get('Dep')` |
+| Class, arguments known at build time | `new \Class($s['Dep'] ??= new \Dep(), \Class::CONST, \Enum::Case, ['k' => 1])`, where `$s` is the array of shared services |
+| Dependency given at run time | `$s['Dep'] ?? $c->get('Dep')` |
 | Class with a closure contextual binding or an object default | `$c->autowire(\Class::class)` |
 | Class, lazy | `$c->lazy(\Class::class)` |
 | Alias | the code of its target |
-| Singleton / Scoped | `$c->shared['id'] = …` / `$c->scoped(…)` |
+| Singleton / Scoped | `$s['id'] = …` / `$c->scoped(…)`, whose closure reads `$c->shared` |
+| Service that another one needs | built inside the construction of the one that needs it, once, and by a call to its method elsewhere (ADR-015) → `IN_PLACE` lists its lines |
 | Class without a binding that a compiled service needs | a method of its own → `AUTOWIRED_MAP` |
 | Factory closure, pre-built object | not compiled → `RUNTIME_BINDINGS` |
 | Closure contextual binding | not compiled → `RUNTIME_CONTEXTUAL` |
@@ -291,7 +292,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 
 ## 12. Known Limitations and Blockers
 
-- **Fibers** share a container (ADR-013). Outside any Fiber, a constructor that runs Fibers to completion must not let them ask for the service under construction. A **Swoole coroutine** is not a Fiber: build the shared services before sharing the container, and serve one request at a time with it.
+- **Fibers** share a container (ADR-013). A constructor that runs Fibers to completion must not let them ask for the service under construction: it is a cycle (3150). A **Swoole coroutine** is not a Fiber: build the shared services before sharing the container, and serve one request at a time with it.
 - **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
 - **Decorators** apply to instances created after registration.
 - **Compiled mode**: factories, pre-built objects, closure contextual bindings and `instance()` values are runtime-only (`missingRuntimeBindings()`).
@@ -305,7 +306,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 9 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
+| Core/Compiler/ | 10 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ConstructorBody`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 12 | `DependencyInjectionException` (interface), `DiCode` and ten exceptions |

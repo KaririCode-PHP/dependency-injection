@@ -10,8 +10,6 @@ use KaririCode\DependencyInjection\Core\Binding\Binding;
 use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
 use KaririCode\DependencyInjection\Core\Binding\ConcreteKind;
 use KaririCode\DependencyInjection\Core\Binding\ContextualBindingBuilder;
-use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
-use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Compiler\CompilationSource;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
@@ -89,10 +87,8 @@ final class Container implements BindableContainer, ContainerInterface
     /** @var array<string, mixed> shared instances built by the container */
     public private(set) array $singletons = [];
 
-    private readonly ContextualBindingRegistry $contextual;
-    private readonly DecoratorRegistry $decorators;
-    private readonly AutoWiringResolver $resolver;
-    private readonly InstanceBuilder $builder;
+    /** Created when something is built by reflection or decorated, which a compiled container seldom does (ADR-015). */
+    private ?InstanceBuilder $builder = null;
     private ?CompiledDefinitions $compiled = null;
 
     /** How compiled services build each other; null once the container must take part in every build. */
@@ -127,10 +123,6 @@ final class Container implements BindableContainer, ContainerInterface
     ) {
         $this->bindings = new BindingRegistry();
         $this->scopes = new ScopeRegistry();
-        $this->contextual = new ContextualBindingRegistry();
-        $this->decorators = new DecoratorRegistry();
-        $this->resolver = new AutoWiringResolver($this->contextual);
-        $this->builder = new InstanceBuilder($this->resolver, $this->decorators);
     }
 
     /** Container backed by definitions generated with ContainerCompiler. */
@@ -161,22 +153,22 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         try {
+            // Compiled services have no cycle between them (ADR-012), so the first one enters without a mark. A
+            // constructor that holds the container can close one: what it asks for passes the guard of resolve().
+            if (null !== $this->direct && null === $this->entered && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
+                $this->entered = $id;
+
+                try {
+                    return $this->compiled->resolve($id, $this->direct);
+                } finally {
+                    $this->entered = null;
+                }
+            }
+
             return $this->resolve($id);
-        } catch (NotFoundException $exception) {
-            $failure = $exception->serviceId === $id
-                ? $exception
-                : ContainerException::dependencyNotFound($this->stack()->failed($exception) ?? $id, $exception);
-        } catch (DependencyInjectionException $exception) {
-            $failure = $exception;
         } catch (\Throwable $exception) {
-            $failure = ContainerException::resolutionFailed($this->stack()->failed($exception) ?? $id, $exception);
+            $this->fail($id, $exception);
         }
-
-        if ($this->events instanceof EventDispatcherInterface && [] === $this->stack()->building(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT))) {
-            $this->events->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
-        }
-
-        throw $failure;
     }
 
     #[\Override]
@@ -288,7 +280,7 @@ final class Container implements BindableContainer, ContainerInterface
 
     public function when(string $consumer): ContextualBindingBuilder
     {
-        return new ContextualBindingBuilder($this->contextual)->when($consumer);
+        return new ContextualBindingBuilder($this->builder()->contextual())->when($consumer);
     }
 
     /** Adds tags to a bound service; existing tags are kept. */
@@ -302,7 +294,7 @@ final class Container implements BindableContainer, ContainerInterface
     /** Wraps $serviceId with $decoratorClass (higher priority = outer). */
     public function decorate(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
-        $this->decorators->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
+        $this->builder()->decorators()->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
         $this->takePart();
     }
 
@@ -374,7 +366,7 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function make(string $id, array $parameters = []): mixed
     {
-        return $this->decorated($id, $this->builder->build(class: $this->classFor($id), container: $this, overrides: $parameters));
+        return $this->decorated($id, $this->builder()->build(class: $this->classFor($id), container: $this, overrides: $parameters));
     }
 
     /**
@@ -389,7 +381,7 @@ final class Container implements BindableContainer, ContainerInterface
         $function = new \ReflectionFunction($callable(...));
         $consumer = $function->getClosureScopeClass()?->getName() ?? \Closure::class;
 
-        return $callable(...$this->resolver->resolveArguments(
+        return $callable(...$this->builder()->resolver()->resolveArguments(
             plan: AutoWiringResolver::planOf($function),
             consumer: $consumer,
             container: $this,
@@ -417,14 +409,16 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function freeze(): CompilationSource
     {
+        $contextual = $this->builder()->contextual();
+        $decorators = $this->builder()->decorators();
         $this->bindings->freeze();
-        $this->contextual->freeze();
-        $this->decorators->freeze();
+        $contextual->freeze();
+        $decorators->freeze();
 
         return new CompilationSource(
             bindings: $this->bindings,
-            contextual: $this->contextual,
-            decorators: $this->decorators,
+            contextual: $contextual,
+            decorators: $decorators,
             provided: array_map(\strval(...), array_keys(self::SELF + $this->instances + $this->deferred)),
         );
     }
@@ -461,29 +455,11 @@ final class Container implements BindableContainer, ContainerInterface
             return $this->singletons[$id] ?? $this->resolve($id);
         }
 
-        // Compiled services have no cycle between them (ADR-012), so the first one enters without a mark. A
-        // constructor that holds the container can close one: what it asks for passes the guard below.
-        if (null !== $this->direct && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
-            if (null === $this->entered) {
-                $this->entered = $id;
-
-                try {
-                    return $this->compiled->resolve($id, $this->direct);
-                } finally {
-                    $this->entered = null;
-                }
-            }
-
-            if ($id === $this->entered) {
-                $this->refuseCycle();
-            }
-        }
-
         if (isset(self::SELF[$id])) {
             return $this;
         }
 
-        if (isset($this->resolving[$id])) {
+        if (isset($this->resolving[$id]) || $id === $this->entered) {
             $this->refuseCycle();
         }
 
@@ -501,10 +477,35 @@ final class Container implements BindableContainer, ContainerInterface
         return $value;
     }
 
+    /** Throws the exception itself when it says what failed, or one that names the service that did. */
+    private function fail(string $id, \Throwable $exception): never
+    {
+        $failure = match (true) {
+            $exception instanceof NotFoundException && $exception->serviceId !== $id => ContainerException::dependencyNotFound($this->stack()->failed($exception) ?? $id, $exception),
+            $exception instanceof DependencyInjectionException => $exception,
+            default => ContainerException::resolutionFailed($this->stack()->failed($exception) ?? $id, $exception),
+        };
+
+        if ($this->events instanceof EventDispatcherInterface && [] === $this->stack()->building(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT))) {
+            $this->events->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
+        }
+
+        throw $failure;
+    }
+
     /** From here on compiled services ask the container for each other, those under construction included. */
     private function takePart(): void
     {
-        $this->direct?->ask(shared: $this->singletons, replaced: $this->replaced);
+        if (! $this->direct instanceof ResolutionContext) {
+            return;
+        }
+
+        // The array moves to another reference: the methods under way hold the old one, where the context puts what
+        // asks. A Fiber may have built something with the asking context, which has to follow the array.
+        $singletons = $this->singletons;
+        $this->singletons = &$singletons;
+        $this->asking?->follow($this->singletons);
+        $this->direct->ask($this->singletons, $this->replaced);
         $this->direct = null;
     }
 
@@ -589,7 +590,7 @@ final class Container implements BindableContainer, ContainerInterface
 
         if ($this->isAutowirable($id)) {
             /** @var class-string $id isAutowirable() checks class_exists(); the analysers do not carry a narrowing out of a method that does more than check a type (E-077) */
-            return $this->decorated($id, $this->builder->build($id, $this));
+            return $this->decorated($id, $this->builder()->build($id, $this));
         }
 
         throw class_exists($id) ? NotFoundException::notInstantiable($id) : NotFoundException::serviceNotFound($id);
@@ -601,16 +602,17 @@ final class Container implements BindableContainer, ContainerInterface
             return $compiled->resolve($id, $this->direct);
         }
 
-        $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder, shared: $this->singletons, replaced: $this->replaced);
+        $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder(), shared: $this->singletons, replaced: $this->replaced);
         $service = $compiled->resolve($id, $this->asking);
 
-        // One whose id was given away meanwhile was not kept: who asked for it gets it, decorated.
-        if (isset($this->replaced[$id]) && Scope::Singleton === $this->compiledBinding($id)?->scope) {
-            return $this->decorated($id, $service);
+        if (! $this->asking->built($id)) {
+            return $service;
         }
 
-        // A shared service was kept with its decorators, or another Fiber's was.
-        return $this->singletons[$id] ?? $service;
+        $service = $this->decorated($id, $service);
+
+        // Of two Fibers, the first to finish gives the one kept. One whose id was given away meanwhile goes only to who asked for it.
+        return isset($this->replaced[$id]) ? $service : $this->singletons[$id] ??= $service;
     }
 
     private function resolveBinding(Binding $binding): mixed
@@ -649,16 +651,25 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if (ConcreteKind::Alias === $binding->kind) {
-            return $this->singletons[$concrete] ?? $this->resolve($concrete);
+            return $this->singletons[$concrete] ?? $this->get($concrete);
         }
 
         /** @var class-string $concrete the analysers cannot tie the kind of a binding to the type of its concrete; Binding validates a ClassName at construction (E-077) */
+        $this->builder ??= new InstanceBuilder();
+
         return $binding->lazy ? $this->builder->lazy($concrete, $this) : $this->builder->build($concrete, $this);
     }
 
     private function decorated(string $id, mixed $instance): mixed
     {
-        return $this->decorators->has($id) ? $this->builder->decorate(id: $id, instance: $instance, container: $this) : $instance;
+        return null === $this->builder || null === $this->builder->decorators
+            ? $instance
+            : $this->builder->decorate(id: $id, instance: $instance, container: $this);
+    }
+
+    private function builder(): InstanceBuilder
+    {
+        return $this->builder ??= new InstanceBuilder();
     }
 
     private function invokeFactory(string $id, \Closure $factory): mixed

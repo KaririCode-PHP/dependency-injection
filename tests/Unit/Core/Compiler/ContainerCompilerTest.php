@@ -52,8 +52,8 @@ final class ContainerCompilerTest extends TestCase
     {
         $code = $this->compiler->generate($this->configured()->freeze());
 
-        self::assertStringContainsString('new \\' . SmtpMailer::class . '($c->', $code);
-        self::assertStringContainsString("return \$c->shared['" . LoggerInterface::class . "'] = new \\", str_replace('\\\\', '\\', $code));
+        self::assertStringContainsString('$service = new \\' . SmtpMailer::class . '(', $code);
+        self::assertStringContainsString("return \$s['" . LoggerInterface::class . "'] = new \\", str_replace('\\\\', '\\', $code));
     }
 
     #[Test]
@@ -82,7 +82,7 @@ final class ContainerCompilerTest extends TestCase
         $code = str_replace('\\\\', '\\', $this->compiler->generate($container->freeze()));
 
         self::assertStringContainsString('$c->autowire(\\' . ServiceWithInterfaceDefault::class . '::class)', $code);
-        self::assertStringContainsString('new \\' . ServiceWithObjectDefault::class . '(($c->direct ? $this->service', $code, 'the class of the default can be built, so it is');
+        self::assertMatchesRegularExpression('/new \\\\' . preg_quote(ServiceWithObjectDefault::class, '/') . '\(\s*\(\$c->direct \? /', $code, 'the class of the default can be built, so it is');
         self::assertStringContainsString('$c->autowire(\\' . RedisCache::class . '::class)', $code);
     }
 

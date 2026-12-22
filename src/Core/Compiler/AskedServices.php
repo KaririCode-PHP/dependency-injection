@@ -5,30 +5,29 @@ declare(strict_types=1);
 namespace KaririCode\DependencyInjection\Core\Compiler;
 
 use KaririCode\DependencyInjection\Core\Container;
-use KaririCode\DependencyInjection\Core\Resolution\InstanceBuilder;
 use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 
 /**
  * Stands in for the array of shared services when compiled code must ask
- * the container: the generated `$c->shared['id'] ?? …` then takes what get()
- * gives, and `$c->shared['id'] = …` keeps the service with its decorators.
+ * the container: the generated `$s['id'] ?? …` then takes what get() gives, and
+ * `$s['id'] = …` tells the container that the service is one to keep.
  *
  * Preconditions: compiled code reads and assigns; it does not unset (3102).
  *
  * Thread-safety: of the objects that several Fibers built for one id, the
  * first to finish is the one kept (ADR-013).
  *
- * Side effects: those of Container::get(); an assignment changes the
- * container's array of shared services, unless a value or a binding took the
- * place of the service while it was being built.
+ * Side effects: those of Container::get(). An assignment by a method that
+ * began without the container changes its array of shared services, unless a
+ * value or a binding took the place of the service meanwhile.
  *
  * Example:
  *
- *     $services = new AskedServices(container: \WeakReference::create($container), shared: $shared, replaced: $replaced, builder: $builder);
+ *     $services = new AskedServices(container: \WeakReference::create($container), shared: $shared, replaced: $replaced, keeps: false);
  *     $clock = $services['clock']; // $container->get('clock')
  *
- * References: ADR-013.
+ * References: ADR-013, ADR-015.
  *
  * @since 5.2.0
  *
@@ -38,6 +37,9 @@ use KaririCode\DependencyInjection\Exception\NotFoundException;
  */
 final class AskedServices implements \ArrayAccess
 {
+    /** The last id that something was assigned to: the generated method of a shared service ends with it. */
+    public private(set) ?string $assigned = null;
+
     /**
      * The container is held weakly, and the context that owns this object is
      * not held at all: a cycle would keep the services of a discarded
@@ -46,14 +48,20 @@ final class AskedServices implements \ArrayAccess
      * @param \WeakReference<Container> $container
      * @param array<string, mixed>      $shared   The container's own array, by reference.
      * @param array<string, true>       $replaced Ids whose compiled definition no longer counts, by reference.
-     * @param InstanceBuilder|null      $builder  Applies the decorators; null when what is assigned was begun without the container.
+     * @param bool                      $keeps    Whether what is assigned is kept here, because it was begun without the container, which otherwise decorates and keeps it.
      */
     public function __construct(
         private readonly \WeakReference $container,
         private array &$shared,
         private array &$replaced,
-        private readonly ?InstanceBuilder $builder = null,
+        private readonly bool $keeps,
     ) {}
+
+    /** @param array<string, mixed> $shared Where the container's own array is now, by reference. */
+    public function follow(array &$shared): void
+    {
+        $this->shared = &$shared;
+    }
 
     public function keep(string $id, mixed $service): mixed
     {
@@ -75,10 +83,10 @@ final class AskedServices implements \ArrayAccess
     #[\Override]
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $id = $offset ?? throw BindingException::emptyId();
+        $this->assigned = $offset ?? throw BindingException::emptyId();
 
-        if (! isset($this->replaced[$id])) {
-            $this->keep($id, $this->builder?->decorate(id: $id, instance: $value, container: $this->owner()) ?? $value);
+        if ($this->keeps) {
+            $this->keep($this->assigned, $value);
         }
     }
 

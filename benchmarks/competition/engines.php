@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * One adapter per container, each set up as its documentation recommends for
  * production: compiled where the package compiles, registered on every boot
- * where it does not. `prepare` runs once, outside the measurement.
+ * where it does not. `prepare` runs once, as a deployment does, and `load`
+ * takes what it left in every process; neither is measured.
  */
 
 namespace Bench;
@@ -23,6 +24,8 @@ use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 interface Engine
 {
     public function prepare(string $directory): void;
+
+    public function load(string $directory): void;
 
     /** What one request does before it asks for a service. */
     public function boot(): object;
@@ -47,6 +50,10 @@ final class KaririCodeEngine implements Engine
     public function prepare(string $directory): void
     {
         new ContainerCompiler()->compile(self::register(new Container())->freeze(), $directory . '/kariricode.php', 'Compiled', 'Bench\\KaririCode');
+    }
+
+    public function load(string $directory): void
+    {
         require $directory . '/kariricode.php';
     }
 
@@ -69,6 +76,8 @@ final class KaririCodeEngine implements Engine
 final class KaririCodeRuntimeEngine implements Engine
 {
     public function prepare(string $directory): void {}
+
+    public function load(string $directory): void {}
 
     public function boot(): object
     {
@@ -94,12 +103,15 @@ final class SymfonyEngine implements Engine
 
         foreach (graph() as $class => $_) {
             // Services are private unless something asks the container for them.
-            $public = \in_array($class, ['Bench\\Service59', 'Bench\\Fresh', 'Bench\\Link9'], true);
-            $builder->register($class, $class)->setAutowired(true)->setPublic($public)->setShared(isShared($class));
+            $builder->register($class, $class)->setAutowired(true)->setPublic(isAskedFor($class))->setShared(isShared($class));
         }
 
         $builder->compile();
         file_put_contents($directory . '/symfony.php', new PhpDumper($builder)->dump(['class' => 'SymfonyContainer', 'namespace' => 'Bench\\Dumped']));
+    }
+
+    public function load(string $directory): void
+    {
         require $directory . '/symfony.php';
     }
 
@@ -132,13 +144,17 @@ final class PhpDiEngine implements Engine
 
     public function prepare(string $directory): void
     {
+        $this->load($directory);
+        $this->boot();
+    }
+
+    public function load(string $directory): void
+    {
         $this->directory = $directory . '/php-di';
 
         foreach (graph() as $class => $_) {
             $this->definitions[$class] = \DI\autowire();
         }
-
-        $this->boot();
     }
 
     public function boot(): object
@@ -168,6 +184,8 @@ final class LaravelEngine implements Engine
 {
     public function prepare(string $directory): void {}
 
+    public function load(string $directory): void {}
+
     public function boot(): object
     {
         $container = new LaravelContainer();
@@ -193,6 +211,8 @@ final class LaravelEngine implements Engine
 final class LeagueEngine implements Engine
 {
     public function prepare(string $directory): void {}
+
+    public function load(string $directory): void {}
 
     public function boot(): object
     {
@@ -222,6 +242,11 @@ final class NetteEngine implements Engine
     private string $class = '';
 
     public function prepare(string $directory): void
+    {
+        $this->load($directory);
+    }
+
+    public function load(string $directory): void
     {
         $this->class = new ContainerLoader($directory . '/nette', false)->load(static function (Compiler $compiler): void {
             $services = [];
@@ -253,6 +278,8 @@ final class NetteEngine implements Engine
 final class PimpleEngine implements Engine
 {
     public function prepare(string $directory): void {}
+
+    public function load(string $directory): void {}
 
     public function boot(): object
     {

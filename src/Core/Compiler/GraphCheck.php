@@ -38,8 +38,8 @@ use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
  */
 final class GraphCheck
 {
-    /** @var array<string, true> The ids whose dependencies all passed. */
-    private array $passed = [];
+    /** @var array<string, list<string>> The ids whose dependencies all passed, each with what building it asks for at once. */
+    public private(set) array $graph = [];
 
     /** @var array<string, true> The ids being walked, root first. */
     private array $path = [];
@@ -66,7 +66,7 @@ final class GraphCheck
 
         $unbound = [];
 
-        foreach (array_map(\strval(...), array_keys($this->passed)) as $id) {
+        foreach (array_map(\strval(...), array_keys($this->graph)) as $id) {
             if (class_exists($id) && ! $this->source->bindings->has($id) && ! \in_array(needle: $id, haystack: $this->source->provided, strict: true)) {
                 $unbound[] = $id;
             }
@@ -77,7 +77,7 @@ final class GraphCheck
 
     private function walk(string $id, string $consumer): void
     {
-        if (isset($this->passed[$id])) {
+        if (isset($this->graph[$id])) {
             return;
         }
 
@@ -90,13 +90,14 @@ final class GraphCheck
         }
 
         $this->path[$id] = true;
+        $dependencies = $this->dependenciesOf($id);
 
-        foreach ($this->dependenciesOf($id) as $dependency) {
+        foreach ($dependencies as $dependency) {
             $this->walk($dependency, $id);
         }
 
         unset($this->path[$id]);
-        $this->passed[$id] = true;
+        $this->graph[$id] = $dependencies;
     }
 
     /** @return list<string> The ids that building this one asks for at once. */

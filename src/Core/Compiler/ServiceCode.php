@@ -12,54 +12,142 @@ use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 
 /**
- * Writes the method that builds one compiled service.
+ * Writes the methods that build the compiled services.
  *
  * In a direct context a service takes its dependencies from the array of
- * shared services, and builds the missing ones by calling their methods. In an
- * asking context it takes them from the container. An argument that depends on run-time state (a
- * contextual factory, an object default) makes that one service fall back to
- * auto-wiring.
+ * shared services, and builds the missing ones: in place, inside its own
+ * method, or with a call to theirs. In an asking context it takes them from
+ * the container. An argument that depends on run-time state (a contextual
+ * factory, an object default) makes that one service fall back to auto-wiring.
+ *
+ * A service is written in place once, where the largest graph that needs it
+ * builds it, and called from everywhere else, so the class grows by less than
+ * its own size. A class that needs nothing is written wherever it is needed: a
+ * call is as long. Each one stands on lines of its own, between two marks that
+ * ContainerCompiler turns into the lines that ResolutionStack reads.
  *
  * Preconditions: GraphCheck passed, so methods that call each other end.
  *
- * Thread-safety: immutable.
+ * Thread-safety: not shared; one object writes one class.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     $services = new ServiceCode(source: $source, bindings: ['clock' => $clockBinding], methods: ['clock' => 'service0']);
- *     $code = $services->method($clockBinding);
+ *     $services = new ServiceCode(source: $source, bindings: ['clock' => $clock], methods: ['clock' => 'service0'], graph: ['clock' => []]);
+ *     $code = $services->all()['clock'];
  *
- * References: ADR-002, ADR-013.
+ * References: ADR-002, ADR-013, ADR-015.
  *
  * @since 5.2.0
  *
  * @internal Used by ContainerCompiler.
  */
-final readonly class ServiceCode
+final class ServiceCode
 {
+    /** A mark is this byte, "[" and the id as code, or "]", and the byte again: var_export() never writes it. */
+    public const string MARK = "\0";
+
+    /** How deep a method nests what it writes in place; what is below begins again in a method of its own. */
+    private const int DEPTH = 16;
+
+    /** @var array<string, true> The services written in place. */
+    private array $written = [];
+
+    /** @var array<string, string> Id → its method; empty while it is being written. */
+    private array $code = [];
+
+    /** @var array<string, float> */
+    private array $sizes = [];
+
+    /** @var array<string, bool> Class → whether building it runs code of its own. */
+    private array $runsCode = [];
+
+    // Of the method being written: how deep it is, how deep it may go, and where it finds the shared services.
+    private int $level = 0;
+    private int $deepest = 0;
+    private string $shared = '$s';
+
+    /** Whether the context is known to be direct at this point of the method: it was asked, and only generated code ran since. */
+    private bool $direct = false;
+
     /**
-     * @param array<string, Binding> $bindings The compiled services by id.
-     * @param array<string, string>  $methods  Id → method name.
+     * @param array<string, Binding>      $bindings The compiled services by id.
+     * @param array<string, string>       $methods  Id → method name.
+     * @param array<string, list<string>> $graph    Id → the ids that building it asks for at once.
      */
     public function __construct(
-        private CompilationSource $source,
-        private array $bindings,
-        private array $methods,
+        private readonly CompilationSource $source,
+        private readonly array $bindings,
+        private readonly array $methods,
+        private readonly array $graph,
     ) {}
 
-    public function method(Binding $binding): string
+    /** @return array<string, string> Id → its method. */
+    public function all(): array
+    {
+        $order = $this->bindings;
+        uasort($order, fn(Binding $a, Binding $b): int => [$this->sizeOf($b->id), $a->id] <=> [$this->sizeOf($a->id), $b->id]);
+
+        foreach ($order as $binding) {
+            $this->write($binding);
+        }
+
+        return $this->code;
+    }
+
+    /** What building a service would build if nothing were shared: always more than any of its dependencies. */
+    private function sizeOf(string $id): float
+    {
+        if (! isset($this->sizes[$id])) {
+            $size = 1.0;
+
+            foreach ($this->graph[$id] ?? [] as $dependency) {
+                $size += $this->sizeOf($dependency);
+            }
+
+            $this->sizes[$id] = $size;
+        }
+
+        return $this->sizes[$id];
+    }
+
+    /**
+     * A method is written when the first one that calls it is, so that
+     * services are met in the order in which that graph builds them.
+     */
+    private function write(Binding $binding): void
+    {
+        if (isset($this->code[$binding->id])) {
+            return;
+        }
+
+        $this->code[$binding->id] = '';
+        $caller = [$this->level, $this->deepest, $this->shared, $this->direct];
+        $this->code[$binding->id] = $this->method($binding);
+        [$this->level, $this->deepest, $this->shared, $this->direct] = $caller;
+    }
+
+    private function method(Binding $binding): string
     {
         $id = var_export($binding->id, true);
+        $scoped = Scope::Scoped === $binding->scope;
+        // The graph of a service that was written in place is there, and a decorated one is written twice.
+        $called = isset($this->written[$binding->id]) || $this->source->decorators->has($binding->id);
+
+        $this->level = 0;
+        $this->deepest = $called || $scoped ? 0 : self::DEPTH;
+        // A closure would copy the array that $s refers to.
+        $this->shared = $scoped ? '$c->shared' : '$s';
+        $this->direct = false;
 
         $body = match ($binding->scope) {
             Scope::Transient => $this->transient($binding),
-            Scope::Singleton => "return \$c->shared[{$id}] = {$this->undecorated($binding)};",
+            Scope::Singleton => "return \$s[{$id}] = {$this->undecorated($binding)};",
             Scope::Scoped => 'return $c->scoped(' . var_export((string) $binding->scopeName, true) . ", {$id}, fn(): mixed => {$this->decorated($binding)});",
         };
 
-        return "\n\n    /** @param ResolutionContext \$c */\n    private function {$this->methods[$binding->id]}(\$c): mixed\n    {\n        {$body}\n    }";
+        return "\n\n    /** @param ResolutionContext \$c */\n    private function {$this->methods[$binding->id]}(\$c, &\$s): mixed\n    {\n        {$body}\n    }";
     }
 
     // ── Decorators ───────────────────────────────────────────────────────
@@ -115,7 +203,7 @@ final readonly class ServiceCode
                 return null;
             }
 
-            $service = "new \\{$decorator['class']}({$arguments})";
+            $service = $this->construction("\\{$decorator['class']}", $arguments);
         }
 
         return $service;
@@ -142,8 +230,33 @@ final readonly class ServiceCode
         }
 
         $arguments = $this->arguments($concrete);
+        $this->direct = $this->direct && null !== $arguments && ! $this->runsCode($concrete);
 
-        return null === $arguments ? "\$c->autowire({$class}::class)" : "new {$class}({$arguments})";
+        return null === $arguments ? "\$c->autowire({$class}::class)" : $this->construction($class, $arguments);
+    }
+
+    /** @param class-string $class */
+    private function runsCode(string $class): bool
+    {
+        return $this->runsCode[$class] ??= new ConstructorBody(new \ReflectionClass($class))->runsCode();
+    }
+
+    /**
+     * What an argument writes in place has its own lines, so that a line tells what was being built.
+     *
+     * @param list<string> $arguments
+     */
+    private function construction(string $class, array $arguments): string
+    {
+        $code = implode(', ', $arguments);
+
+        if (! str_contains($code, self::MARK)) {
+            return "new {$class}({$code})";
+        }
+
+        $margin = "\n" . str_repeat('    ', 2 + $this->level);
+
+        return "new {$class}({$margin}    " . implode(",{$margin}    ", $arguments) . ",{$margin})";
     }
 
     /**
@@ -156,16 +269,71 @@ final readonly class ServiceCode
         $binding = $this->bindings[$id] ?? null;
 
         if (null === $binding) {
-            return "\$c->shared[{$key}] ?? \$c->get({$key})";
+            $this->direct = false;
+
+            return "{$this->shared}[{$key}] ?? \$c->get({$key})";
         }
 
-        $build = "\$this->{$this->methods[$id]}(\$c)";
+        if ($this->direct || (Scope::Singleton === $binding->scope && ! $nullable)) {
+            return $this->taken($binding);
+        }
 
-        return match (true) {
-            Scope::Singleton !== $binding->scope => "(\$c->direct ? {$build} : \$c->get({$key}))",
-            $nullable => "(\$c->direct ? \$c->shared[{$key}] ?? {$build} : \$c->get({$key}))",
-            default => "\$c->shared[{$key}] ?? {$build}",
-        };
+        $this->direct = true;
+        $code = $this->taken($binding);
+        $this->direct = false;
+
+        return "(\$c->direct ? {$code} : \$c->get({$key}))";
+    }
+
+    /** The code that takes a compiled service: the shared one, or one that is built here, in place or with a call. */
+    private function taken(Binding $binding): string
+    {
+        $place = $this->inPlace($binding);
+        $build = $place ?? $this->call($binding);
+
+        if (Scope::Singleton !== $binding->scope) {
+            return $build;
+        }
+
+        return "{$this->shared}[{$this->key($binding)}] " . (null === $place ? '??' : '??=') . " {$build}";
+    }
+
+    private function call(Binding $binding): string
+    {
+        if (! isset($this->written[$binding->id])) {
+            $this->write($binding);
+        }
+
+        $this->direct = false;
+
+        return "\$this->{$this->methods[$binding->id]}(\$c, {$this->shared})";
+    }
+
+    // ── In place ─────────────────────────────────────────────────────────
+
+    /** The construction of a dependency, to be written inside that of the service that needs it; null when a call is better. */
+    private function inPlace(Binding $binding): ?string
+    {
+        $needsNothing = [] === ($this->graph[$binding->id] ?? []);
+        $firstTime = ! isset($this->written[$binding->id]) && $this->level < $this->deepest;
+
+        // What a scoped service needs is written in a closure, and a decorated one is written twice.
+        if ((! $needsNothing && ! $firstTime) || '$s' !== $this->shared || Scope::Scoped === $binding->scope || $this->source->decorators->has($binding->id)) {
+            return null;
+        }
+
+        $this->written[$binding->id] = true;
+        ++$this->level;
+        $code = $this->build($binding);
+        --$this->level;
+
+        // As its own method does, one that is not shared is decorated when code that ran meanwhile asked for it. One
+        // variable is enough for them all: each is read as soon as it is written.
+        if (Scope::Singleton !== $binding->scope && ! $this->direct) {
+            $code = "(null === (\$t = {$code}) || \$c->direct ? \$t : \$c->decorate({$this->key($binding)}, \$t))";
+        }
+
+        return self::MARK . '[' . $this->key($binding) . self::MARK . $code . self::MARK . ']' . self::MARK;
     }
 
     // ── Arguments ────────────────────────────────────────────────────────
@@ -174,9 +342,9 @@ final readonly class ServiceCode
      * @param class-string $class
      * @param string|null  $given The parameter that takes `$value`: a decorator's inner service.
      *
-     * @return string|null Null when one argument cannot be written as code.
+     * @return list<string>|null Null when one argument cannot be written as code.
      */
-    private function arguments(string $class, ?string $given = null, string $value = ''): ?string
+    private function arguments(string $class, ?string $given = null, string $value = ''): ?array
     {
         $arguments = [];
 
@@ -194,13 +362,21 @@ final readonly class ServiceCode
             $arguments[] = $argument;
         }
 
-        return implode(', ', $arguments);
+        $code = [];
+
+        // The services are written only now that the whole call can be.
+        foreach ($arguments as $argument) {
+            $code[] = \is_string($argument) ? $argument : $this->service($argument[0], $argument[1]);
+        }
+
+        return $code;
     }
 
-    private function argument(ParameterPlan $parameter, string $consumer): ?string
+    /** @return string|array{string, bool}|null The code of a value, or the id of a service and whether null will do; null when it cannot be written. */
+    private function argument(ParameterPlan $parameter, string $consumer): string|array|null
     {
         if (null !== $parameter->injectId) {
-            return $this->service($parameter->injectId, $parameter->nullable);
+            return [$parameter->injectId, $parameter->nullable];
         }
 
         if (null !== $parameter->classType) {
@@ -214,7 +390,8 @@ final readonly class ServiceCode
         return $parameter->nullable ? 'null' : null;
     }
 
-    private function classArgument(ParameterPlan $parameter, string $type, string $consumer): ?string
+    /** @return string|array{string, bool}|null As argument(). */
+    private function classArgument(ParameterPlan $parameter, string $type, string $consumer): string|array|null
     {
         $contextual = $this->source->contextual->find($consumer, $type);
 
@@ -223,13 +400,14 @@ final readonly class ServiceCode
         }
 
         if (null !== $contextual) {
-            return $this->service($contextual, $parameter->nullable);
+            return [$contextual, $parameter->nullable];
         }
 
         if (isset($this->methods[$type]) || (! $parameter->optional && ! $parameter->nullable)) {
-            return $this->service($type, $parameter->nullable);
+            return [$type, $parameter->nullable];
         }
 
+        $this->direct = false;
         $fallback = $parameter->optional ? $this->exportDefault($parameter) : 'null';
         $id = var_export($type, true);
 

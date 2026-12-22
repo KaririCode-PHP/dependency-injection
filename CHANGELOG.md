@@ -4,6 +4,28 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.3.0] — 2026-12-22
+
+### Changed
+
+- **Compiled services are built in place**, inside the construction of the one
+  that needs them (ADR-015). Against 5.2.0, building the 60 services of
+  `benchmarks/competition` takes 17% fewer instructions, a request to an
+  application of 301 services 11%, and a chain of ten new objects 20%. Run
+  `ContainerCompiler`, or `container:compile`, again to get it: a class that
+  5.2 generated keeps working as it did.
+- **A compiled container boots with 40% fewer instructions and loads 8 files,
+  not 12**: what builds by reflection is created when something needs it.
+- `benchmarks/competition` measures two more things: a request to an
+  application, and a request that has to load its classes, as under PHP-FPM.
+
+### Fixed
+
+- A decorator whose dependency replaces the service it decorates is created
+  once, not twice, when the container takes part in the builds.
+- The container that is not compiled names the service behind an alias when
+  that service fails, as the compiled one does.
+
 ## [5.2.1] — 2026-12-22
 
 ### Fixed
