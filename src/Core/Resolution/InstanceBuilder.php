@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Core\Resolution;
 
+use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
 use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
 use KaririCode\DependencyInjection\Core\Lazy\LazyFactory;
 use Psr\Container\ContainerInterface;
@@ -33,12 +34,26 @@ use Psr\Container\ContainerInterface;
  */
 final class InstanceBuilder
 {
+    // Each is created when something needs it: a compiled container seldom does (ADR-015).
+    private ?ContextualBindingRegistry $contextual = null;
+    private ?DecoratorRegistry $decorators = null;
+    private ?AutoWiringResolver $resolver = null;
     private ?LazyFactory $lazyFactory = null;
 
-    public function __construct(
-        private readonly AutoWiringResolver $resolver,
-        private readonly DecoratorRegistry $decorators,
-    ) {}
+    public function contextual(): ContextualBindingRegistry
+    {
+        return $this->contextual ??= new ContextualBindingRegistry();
+    }
+
+    public function decorators(): DecoratorRegistry
+    {
+        return $this->decorators ??= new DecoratorRegistry();
+    }
+
+    public function resolver(): AutoWiringResolver
+    {
+        return $this->resolver ??= new AutoWiringResolver($this->contextual());
+    }
 
     /**
      * @param class-string         $class
@@ -47,7 +62,7 @@ final class InstanceBuilder
     public function build(string $class, ContainerInterface $container, array $overrides = []): object
     {
         /** @psalm-suppress MixedMethodCall Psalm cannot type the constructor of a class known only as a class-string; building any class is the container's job (E-077) */
-        return new $class(...$this->resolver->resolveParameters(class: $class, container: $container, overrides: $overrides));
+        return new $class(...($this->resolver ?? $this->resolver())->resolveParameters(class: $class, container: $container, overrides: $overrides));
     }
 
     /** @param class-string $class */
@@ -55,12 +70,12 @@ final class InstanceBuilder
     {
         $this->lazyFactory ??= new LazyFactory();
 
-        return $this->lazyFactory->lazyConstruct($class, fn(): array => $this->resolver->resolveParameters($class, $container));
+        return $this->lazyFactory->lazyConstruct($class, fn(): array => $this->resolver()->resolveParameters($class, $container));
     }
 
     public function decorate(string $id, mixed $instance, ContainerInterface $container): mixed
     {
-        if (! \is_object($instance) || ! $this->decorators->has($id)) {
+        if (null === $this->decorators || ! \is_object($instance) || ! $this->decorators->has($id)) {
             return $instance;
         }
 

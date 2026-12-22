@@ -103,9 +103,11 @@ final class ContainerCompiler
             #[\Override]
             public function resolve(string $id, ResolutionContext $c): mixed
             {
-                $method = self::METHOD_MAP[$id] ?? self::AUTOWIRED_MAP[$id] ?? throw NotFoundException::serviceNotFound($id);
+                $s = &$c->shared;
 
-                return $this->{$method}($c);
+                return match ($id) {%calls%
+                    default => throw NotFoundException::serviceNotFound($id),
+                };
             }
 
             #[\Override]
@@ -130,6 +132,9 @@ final class ContainerCompiler
             public function configure(Container $container): void
             {%configure%
             }%methods%
+
+            /** First line, last line and id of each service built in the method of another. */
+            private const array IN_PLACE = %in_place%;
         }
 
         PHP;
@@ -182,7 +187,8 @@ final class ContainerCompiler
         $this->assertClassName($className);
         $this->assertNamespace($namespace);
 
-        $autowired = array_map(static fn(string $class): Binding => new Binding($class, $class), new GraphCheck($source)->run());
+        $check = new GraphCheck($source);
+        $autowired = array_map(static fn(string $class): Binding => new Binding($class, $class), $check->run());
         $bindings = [...array_values($source->bindings->all()), ...$autowired];
         usort($bindings, static fn(Binding $a, Binding $b): int => strcmp($a->id, $b->id));
 
@@ -202,8 +208,6 @@ final class ContainerCompiler
         }
 
         $unbound = array_filter(array: $methodMap, callback: static fn(string $id): bool => ! $source->bindings->has($id), mode: ARRAY_FILTER_USE_KEY);
-        $methods = implode('', array_map(new ServiceCode(source: $source, bindings: $compiled, methods: $methodMap)->method(...), $compiled));
-
         $code = strtr(self::TEMPLATE, [
             '%namespace%' => $namespace,
             '%class%' => $className,
@@ -215,12 +219,57 @@ final class ContainerCompiler
             '%runtime_bindings%' => $this->exportMultilineList($runtime),
             '%runtime_contextual%' => $this->exportListMap($this->runtimeContextual($source)),
             '%configure%' => $this->configureBody($source),
-            '%methods%' => $methods,
+            '%in_place%' => ServiceCode::MARK . ServiceCode::MARK,
+            '%calls%' => $this->buildArms($methodMap),
+            '%methods%' => implode('', array_replace($methodMap, new ServiceCode(source: $source, bindings: $compiled, methods: $methodMap, graph: $check->graph)->all())),
         ]);
-
+        $code = $this->withPlaces($code);
         $this->assertParses($code);
 
         return $code;
+    }
+
+    // ── Methods ──────────────────────────────────────────────────────────
+
+    /** @param array<array-key, string> $methods */
+    private function buildArms(array $methods): string
+    {
+        $arms = '';
+
+        foreach ($methods as $id => $method) {
+            $arms .= "\n            " . var_export((string) $id, true) . " => \$this->{$method}(\$c, \$s),";
+        }
+
+        return $arms;
+    }
+
+    /** Takes the marks of ServiceCode out of the code, and writes the lines that each pair of them held at the empty one. */
+    private function withPlaces(string $code): string
+    {
+        $parts = explode(ServiceCode::MARK, $code);
+        $clean = '';
+        $line = 1;
+        $open = [];
+        $opened = 0;
+        $places = [];
+
+        // Code and marks take turns.
+        foreach ($parts as $index => $part) {
+            if (0 === $index % 2) {
+                $clean .= $part;
+                $line += substr_count($part, "\n");
+            } elseif (']' === $part) {
+                [$order, $first, $id] = array_pop($open) ?? [0, 0, ''];
+                $places[$order] = "\n        [{$first}, {$line}, {$id}],";
+            } elseif ('' === $part) {
+                ksort($places);
+                $clean .= [] === $places ? '[]' : '[' . implode('', $places) . "\n    ]";
+            } else {
+                $open[] = [$opened++, $line, substr($part, 1)];
+            }
+        }
+
+        return $clean;
     }
 
     // ── Class-level sections ─────────────────────────────────────────────

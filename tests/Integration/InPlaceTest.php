@@ -1,0 +1,339 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\DependencyInjection\Tests\Integration;
+
+use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
+use KaririCode\DependencyInjection\Exception\CircularDependencyException;
+use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\ExplodingService;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\After;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Before;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hook;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hooked;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\LateGraph;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
+use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A compiled service is built inside the method of the one that needs it.
+ * Nothing but the time it takes tells it from one built by a call (ADR-015).
+ */
+final class InPlaceTest extends TestCase
+{
+    #[Test]
+    public function aServiceIsWrittenInPlaceOnce(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+
+            foreach ([Before::class, Hooked::class, After::class, Graph::class, LateGraph::class] as $class) {
+                $c->singleton($class);
+            }
+        });
+
+        // In place and in a method of its own; the other graph calls it.
+        self::assertSame(2, substr_count($code, 'new \\' . After::class . '('));
+        self::assertSame(2, substr_count($code, 'new \\' . Hooked::class . '('));
+        self::assertSame(1, substr_count($code, 'new \\' . Graph::class . '('));
+        self::assertStringContainsString('$s[' . var_export(After::class, true) . '] ?? $this->service', $code);
+    }
+
+    /** The names put the smaller graph first. */
+    #[Test]
+    public function theLargestGraphHoldsWhatOthersNeedToo(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+            $c->bind('1 of the two graphs, with an After', LateGraph::class);
+            $c->singleton('2, with a Before as well', Graph::class);
+
+            foreach ([Before::class, Hooked::class, After::class] as $class) {
+                $c->singleton($class);
+            }
+        });
+
+        // The code of each service, in the order of the ids.
+        [, $smaller, $larger] = explode('private function service', $code);
+
+        self::assertSame([0, 0], [substr_count($smaller, 'new \\' . After::class), substr_count($smaller, 'new \\' . Hooked::class)]);
+        self::assertSame([1, 1], [substr_count($larger, 'new \\' . After::class), substr_count($larger, 'new \\' . Hooked::class)]);
+    }
+
+    #[Test]
+    public function theGeneratedCodeReadsAsTheGraphIs(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+
+            foreach ([Before::class, Hooked::class, After::class] as $class) {
+                $c->singleton($class);
+            }
+
+            $c->bind(Graph::class);
+        });
+        $method = <<<'PHP'
+                /** @param ResolutionContext $c */
+                private function service3($c, &$s): mixed
+                {
+                    $service = new \Graph(
+                        $s['Before'] ?? ($s['Before'] = new \Before(
+                            $s['LoggerInterface'] ?? ($s['LoggerInterface'] = new \FileLogger()),
+                        )),
+                        $s['Hooked'] ?? ($s['Hooked'] = new \Hooked($s['Container'] ?? $c->get('Container'), $s['Hook'] ?? $c->get('Hook'))),
+                        $s['After'] ?? ($s['After'] = new \After(
+                            $s['LoggerInterface'] ?? ($s['LoggerInterface'] = new \FileLogger()),
+                        )),
+                    );
+
+                    return $c->direct ? $service : $c->decorate('Graph', $service);
+                }
+            PHP;
+
+        self::assertStringContainsString($method, (string) preg_replace('/KaririCode(\\\\+\w+)+\\\\+(?=\w)/', '', $code));
+    }
+
+    #[Test]
+    public function aClassThatNeedsNothingIsWrittenWhereverItIsNeeded(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+            $c->singleton(Before::class);
+            $c->singleton(After::class);
+        });
+
+        self::assertSame(3, substr_count($code, 'new \\' . FileLogger::class . '('));
+    }
+
+    /** The error comes from the line of the construction, not from a constructor. */
+    #[Test]
+    public function aClassThatIsGoneNamesTheServiceItWasWrittenFor(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+            $c->singleton(After::class);
+        });
+        $container = Container::fromCompiled($this->loaded(str_replace('new \\' . FileLogger::class . '(', 'new \\Gone(', $code)));
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessageMatches('/Failed to resolve .*LoggerInterface/');
+
+        $container->get(After::class);
+    }
+
+    #[Test]
+    public function aGraphDeeperThanAMethodNestsIsBuiltAndNamed(): void
+    {
+        $container = Compile::container(static function (Container $c): void {
+            for ($depth = 0; $depth < 40; $depth++) {
+                $c->singleton("level {$depth}", 'level ' . ($depth + 1));
+            }
+
+            $c->singleton('level 40', ExplodingService::class);
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+            $c->singleton('logger', LoggerInterface::class);
+        });
+
+        self::assertSame($container->get(LoggerInterface::class), $container->get('logger'));
+        $this->expectExceptionMessage("Failed to resolve 'level 40'");
+
+        $container->get('level 0');
+    }
+
+    /** Ids are part of the generated code, where their quotes, line breaks and NUL bytes must change nothing. */
+    #[Test]
+    public function anIdMayHoldAnything(): void
+    {
+        $ids = ["it's", "two\nlines", "a\0[b", '%in_place%', '%methods%', '\\', '42', "last\n]"];
+        $container = Compile::container(static function (Container $c) use ($ids): void {
+            foreach ($ids as $position => $id) {
+                $c->singleton($id, $ids[$position + 1] ?? ExplodingService::class);
+            }
+        });
+
+        $this->expectExceptionMessage("Failed to resolve 'last\\n]'");
+
+        $container->get($ids[0]);
+    }
+
+    #[DataProvider('modes')]
+    #[Test]
+    public function aServiceThatIsNotSharedIsDecoratedWhenItsConstructorAsksForIt(bool $compiled): void
+    {
+        $configure = static function (Container $c): void {
+            $c->instance(Hook::class, new Hook(static fn(Container $c) => $c->decorate(LoggerInterface::class, CachingLogger::class)));
+            $c->bind(LoggerInterface::class, HookedLogger::class);
+            $c->singleton(After::class);
+        };
+        $container = $compiled ? Compile::container($configure) : new Container();
+        $configure($container);
+
+        self::assertInstanceOf(CachingLogger::class, Resolve::typed($container, After::class)->logger);
+    }
+
+    /** The only sign of the direct path is the call stack: it is there for its speed. */
+    #[Test]
+    public function compiledServicesAreBuiltWithoutTheContainer(): void
+    {
+        $asked = [];
+        $failing = true;
+        $hook = static function () use (&$asked, &$failing): void {
+            $asked[] = \count(array_filter(debug_backtrace(), static fn(array $frame): bool => Container::class === ($frame['class'] ?? null) && 'get' === $frame['function']));
+
+            if ($failing) {
+                $failing = false;
+
+                throw new \LogicException('the first time');
+            }
+        };
+        $container = Compile::container(static function (Container $c): void {
+            $c->instance(Hook::class, new Hook(static fn() => null));
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+
+            foreach ([Hooked::class, After::class, LateGraph::class] as $class) {
+                $c->singleton($class);
+            }
+        });
+        $container->instance(Hook::class, new Hook($hook));
+
+        try {
+            $container->get(LateGraph::class);
+            self::fail('The constructor should have failed.');
+        } catch (ContainerException $exception) {
+            self::assertStringContainsString("Failed to resolve '" . Hooked::class . "'", $exception->getMessage());
+        }
+
+        $container->get(LateGraph::class);
+
+        self::assertSame([1, 1], $asked);
+    }
+
+    #[DataProvider('modes')]
+    #[Test]
+    public function theChainOfACycleNamesWhatIsWrittenInPlace(bool $compiled): void
+    {
+        $configure = static function (Container $c): void {
+            $c->instance(Hook::class, new Hook(static fn(Container $c) => $c->get('b')));
+            $c->singleton('a', 'b');
+            $c->singleton('b', 'c');
+            $c->singleton('c', 'd');
+            $c->singleton('d', HookedLogger::class);
+        };
+        $container = $compiled ? Compile::container($configure) : new Container();
+        $configure($container);
+
+        $this->expectException(CircularDependencyException::class);
+        $this->expectExceptionMessage('a → b → c → d → b.');
+
+        $container->get('a');
+    }
+
+    /** What a request loads costs more, outside a long-running process, than what it builds. */
+    #[Test]
+    public function aRequestLoadsOnlyWhatACompiledContainerUses(): void
+    {
+        $path = sys_get_temp_dir() . '/' . bin2hex(random_bytes(6)) . '.php';
+        file_put_contents($path, $this->generated(static function (Container $c): void {
+            $c->singleton(LoggerInterface::class, FileLogger::class);
+            $c->singleton(After::class);
+        }));
+        $request = \sprintf(
+            'require %s; require %s; KaririCode\DependencyInjection\Core\Container::fromCompiled(new Generated\Services())->get(%s);'
+            . 'echo implode(" ", array_filter([...get_declared_classes(), ...get_declared_interfaces()], static fn($c) => str_contains($c, "DependencyInjection\\Core")));',
+            var_export(\dirname(__DIR__, 2) . '/vendor/autoload.php', true),
+            var_export($path, true),
+            var_export(After::class, true),
+        );
+        $loaded = explode(' ', (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($request)));
+        unlink($path);
+        sort($loaded);
+
+        self::assertSame([
+            BindingRegistry::class,
+            CompiledBindings::class,
+            CompiledDefinitions::class,
+            ResolutionContext::class,
+            Container::class,
+            ScopeRegistry::class,
+        ], $loaded);
+    }
+
+    // ── Classes that 5.2.0 generated ─────────────────────────────────────
+
+    #[Test]
+    public function aClassThatAnEarlierReleaseGeneratedHearsAChange(): void
+    {
+        $container = $this->earlier(static fn(Container $c) => $c->instance(LoggerInterface::class, new CustomLogger()));
+
+        self::assertInstanceOf(CustomLogger::class, Resolve::typed($container, LateGraph::class)->after->logger);
+        self::assertSame(Resolve::typed($container, LateGraph::class)->after, $container->get(After::class));
+    }
+
+    #[Test]
+    public function aClassThatAnEarlierReleaseGeneratedRefusesACycle(): void
+    {
+        $container = $this->earlier(static fn(Container $c) => $c->get(LateGraph::class));
+
+        $this->expectException(CircularDependencyException::class);
+
+        $container->get(LateGraph::class);
+    }
+
+    /** @return iterable<string, array{bool}> */
+    public static function modes(): iterable
+    {
+        yield 'not compiled' => [false];
+        yield 'compiled' => [true];
+    }
+
+    /** @param \Closure(Container): mixed $change */
+    private function earlier(\Closure $change): Container
+    {
+        $container = Container::fromCompiled($this->loaded((string) file_get_contents(\dirname(__DIR__) . '/Fixture/services-of-5.2.0.php.txt')));
+        $container->instance(Hook::class, new Hook($change));
+
+        return $container;
+    }
+
+    /** @param \Closure(Container): void $configure */
+    private function generated(\Closure $configure): string
+    {
+        $source = new Container();
+        $source->instance(Hook::class, new Hook(static fn() => null));
+        $configure($source);
+
+        return new ContainerCompiler()->generate(source: $source->freeze(), className: 'Services', namespace: 'Generated');
+    }
+
+    /** Loads generated code under a name of its own. */
+    private function loaded(string $code): CompiledDefinitions
+    {
+        $class = 'Loaded' . bin2hex(random_bytes(6));
+        $path = sys_get_temp_dir() . "/{$class}.php";
+        file_put_contents($path, preg_replace(['/^namespace .*;$/m', '/^final class \w+/m'], ['namespace Generated;', "final class {$class}"], $code));
+        require $path;
+        unlink($path);
+
+        $fqcn = "Generated\\{$class}";
+        $definitions = new $fqcn();
+        self::assertInstanceOf(CompiledDefinitions::class, $definitions);
+
+        return $definitions;
+    }
+}
