@@ -28,13 +28,15 @@
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
-        "kariricode/class-discovery": "^3.2"
+        "kariricode/class-discovery": "^3.2",
+        "kariricode/console": "^6.1"
     },
     "provide": {
         "psr/container-implementation": "1.0|2.0"
     },
     "suggest": {
-        "kariricode/class-discovery": "Attribute-based registration through ClassDiscoveryBridge"
+        "kariricode/class-discovery": "Attribute-based registration through ClassDiscoveryBridge and DiscoveredContainer",
+        "kariricode/console": "The container:compile command, which compiles the services declared with attributes"
     },
     "autoload": {
         "psr-4": {

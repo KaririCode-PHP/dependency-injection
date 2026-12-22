@@ -176,6 +176,23 @@ new ClassDiscoveryBridge($container)->registerFromDiscovery($found);
 
 Each call registers the whole batch or, when it refuses a class, nothing ([ADR-011](docs/adr/ADR-011-discovered-services-are-one-batch.md)).
 
+### In an application
+
+`DiscoveredContainer` joins the scan and the compiled container ([ADR-014](docs/adr/ADR-014-the-container-of-an-application.md)). In `config/container.php` of an application made by `kcli new`:
+
+```php
+// illustrative — the lines that change in your application
+use KaririCode\DependencyInjection\Integration\Console\CompileContainerCommand;
+use KaririCode\DependencyInjection\Integration\DiscoveredContainer;
+
+$commands = [CompileContainerCommand::class]; // needs kariricode/console
+
+// in place of new Container():
+$container = new DiscoveredContainer([$root . '/src'], $root . '/var/cache/container.php')->load();
+```
+
+A class of `src/` with `#[Singleton]`, `#[Scoped]` or `#[Transient]` is then a service. In production, `php bin/console container:compile` on each deployment writes the file, and the next requests neither scan nor reflect those services. It exits 1 when a service needs something that nothing provides. In development, delete the file to scan again.
+
 ## Performance
 
 A request that boots the compiled container and builds 60 shared services takes 10.8 µs; the same graph takes 7.5 µs in Symfony, 26.8 µs in PHP-DI, 30.1 µs in Nette, 43.5 µs in Pimple and 224.4 µs in Laravel (PHP 8.4.28, OPcache, JIT off, 2-core VM). [benchmarks/competition](benchmarks/competition/README.md) has the other operations, the protocol and how to run it; compare columns, not runs. `composer bench` compares the runtime and the compiled container ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
@@ -221,7 +238,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 40 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
