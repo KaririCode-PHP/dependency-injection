@@ -1,5 +1,5 @@
 # The application of benchmarks/application on every container. It is not a gate: it prints what it measured and keeps
-# the raw data. Four machines measure at the same time, so that one of them does not decide the result.
+# the raw data. Eight machines measure at the same time, because the kind of processor changes the differences.
 name: Application benchmark
 
 on:
@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        first: [0, 6, 12, 18]
+        first: [0, 3, 6, 9, 12, 15, 18, 21]
     env:
       BENCH_MACHINE: github-${{ matrix.first }}
       WORKER_CPUS: 2,3
@@ -48,10 +48,10 @@ jobs:
           read -ra tags <<< "$AGAINST"
           ./benchmarks/application/bench build "${tags[@]}"
 
-      - name: Six rounds, on processors of their own
+      - name: Three rounds, on processors of their own
         run: |
           lscpu --extended
-          ./benchmarks/application/bench run "$RUNNER_TEMP/results" 6 ${{ matrix.first }}
+          ./benchmarks/application/bench run "$RUNNER_TEMP/results" 3 ${{ matrix.first }}
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

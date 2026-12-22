@@ -80,4 +80,5 @@ php src/report.php results/mine
 ```
 
 The workflow [benchmark.yml](../../.github/workflows/benchmark.yml) does the
-same on four machines of GitHub, 24 rounds in all.
+same on eight machines of GitHub, 24 rounds in all: the kind of processor
+changes a difference more than the round does.

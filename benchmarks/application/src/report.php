@@ -8,7 +8,8 @@ declare(strict_types=1);
  *
  * A value is the median of the rounds. A difference is the median of the
  * ratios inside each round, which the speed of the machine at that moment does
- * not change, with the interval that holds it with 95% confidence or more.
+ * not change, with the interval that holds it with 95% confidence or more. The
+ * kind of processor does change it, so the last tables tell them apart.
  */
 
 const BASE = 'kariricode';
@@ -124,6 +125,31 @@ if (count($cells) === 2) {
 
     foreach ($cells[$new] as $engine => $rounds) {
         $row([$engine, ...array_map(static fn(string $what): string => $difference($rounds, $cells[$old][$engine], $what), ['both', 'p50', 'p95', 'p99', 'per_second'])]);
+    }
+}
+
+$processors = array_unique($machines);
+sort($processors);
+
+foreach (count($processors) < 2 ? [] : ['both' => 'Boot and resolution', 'per_second' => 'Requests/s'] as $what => $title) {
+    $engines = array_diff(array_keys(reset($cells)), [BASE]);
+    sort($engines);
+    echo "\n## {$title} against ", BASE, " on each processor, both versions of PHP\n\n";
+    $row(['Processor', 'Rounds', ...$engines]);
+    $row(['---', ...array_fill(0, 1 + count($engines), '---:')]);
+
+    foreach ($processors as $processor) {
+        $ratios = [];
+
+        foreach ($cells as $measured) {
+            foreach ($measured[BASE] as $round => $base) {
+                foreach ($machines[strstr($round, '/', true)] === $processor ? $engines : [] as $engine) {
+                    $ratios[$engine][] = $measured[$engine][$round][$what] / $base[$what];
+                }
+            }
+        }
+
+        $row([$processor, (string) count(reset($ratios)), ...array_map(static fn(string $engine): string => sprintf('%+.1f%%', 100 * ($median($ratios[$engine]) - 1)), $engines)]);
     }
 }
 
