@@ -169,7 +169,11 @@ final class Container implements BindableContainer, ContainerInterface
                 }
             }
 
-            return null === $this->entered || $this->marked ? $this->resolve($id) : $this->resolveFromWithin($id);
+            if (null === $this->entered) {
+                return $this->resolve($id);
+            }
+
+            return $this->resolveFromWithin($id);
         } catch (\Throwable $exception) {
             $this->fail($id, $exception);
         }
@@ -493,7 +497,7 @@ final class Container implements BindableContainer, ContainerInterface
         // is a factory that asks, the compiler has told what would close a cycle.
         $direct = $this->direct;
 
-        if (! $this->compiles($id) || ($direct instanceof ResolutionContext && ! $direct->mayNeed($id)) || \Fiber::getCurrent() instanceof \Fiber) {
+        if ($this->marked || ! $this->compiles($id) || ($direct instanceof ResolutionContext && ! $direct->mayNeed($id)) || \Fiber::getCurrent() instanceof \Fiber) {
             return $this->resolve($id);
         }
 
