@@ -11,6 +11,9 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   a service are then loaded (ADR-011).
 - `UnnamedMetadataException` (3163, `DiCode::UnnamedMetadata`) and
   `BindingException::decoratorListedTwice()` (3106).
+- `ClassDiscoveryBridge::registerFromDiscovery()` takes the `DiscoveryResult`
+  of class-discovery and refuses a scan that failed on some of its files with
+  `IncompleteDiscoveryException` (3164, `DiCode::IncompleteDiscovery`).
 - `tests/Integration/ClassDiscoveryTest.php`: discovery, bridge, container
   and compiled container with the released `kariricode/class-discovery`,
   now in `require-dev`.

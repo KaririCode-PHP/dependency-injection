@@ -74,6 +74,7 @@ enum DiCode: int implements ErrorCode
     case AttributedClassNotFound = 3161;
     case MissingLifecycle = 3162;
     case UnnamedMetadata = 3163;
+    case IncompleteDiscovery = 3164;
 
     #[\Override]
     public static function prefix(): string

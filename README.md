@@ -171,7 +171,7 @@ With `kariricode/class-discovery` installed, a scan finds the classes. Filtered 
 use KaririCode\ClassDiscovery\Core\Scanner\AttributeScanner;
 
 $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, [__DIR__ . '/src']);
-new ClassDiscoveryBridge($container)->registerFromMetadata($found->getClasses());
+new ClassDiscoveryBridge($container)->registerFromDiscovery($found);
 ```
 
 Each call registers the whole batch or, when it refuses a class, nothing ([ADR-011](docs/adr/ADR-011-discovered-services-are-one-batch.md)).
@@ -203,6 +203,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
 | `IncompleteGraphException` | 3134 | `Configuration` | a graph to compile that nothing completes |
 | `UnnamedMetadataException` | 3163 | `Configuration` | a discovery entry that names no class |
+| `IncompleteDiscoveryException` | 3164 | `Configuration` | a scan that failed on some of its files |
 
 ## Conformance
 
@@ -220,7 +221,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 39 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 40 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

@@ -9,6 +9,7 @@ use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Exception\IncompleteDiscoveryException;
 use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
@@ -54,6 +55,7 @@ final class FailureDataTest extends TestCase
             'conflictingLifecycle' => [static fn(): \Throwable => AttributeException::conflictingLifecycle('Cache', ['Singleton', 'Scoped']), 3160, '[DI_3160] \'Cache\' declares conflicting lifecycle attributes: Singleton, Scoped.', ['class' => 'Cache', 'attributes' => ['Singleton', 'Scoped']]],
             'classNotFound' => [static fn(): \Throwable => AttributeException::classNotFound('Cache'), 3161, '[DI_3161] Cannot register \'Cache\': class does not exist.', ['class' => 'Cache']],
             'missingLifecycle' => [static fn(): \Throwable => AttributeException::missingLifecycle('Cache', 'Provides'), 3162, '[DI_3162] \'Cache\' uses #[Provides] without #[Singleton], #[Scoped] or #[Transient].', ['class' => 'Cache', 'attribute' => 'Provides']],
+            'failedOn' => [static fn(): \Throwable => IncompleteDiscoveryException::failedOn(['/src/A.php', '/src/B.php']), 3164, '[DI_3164] Cannot register a discovery with 2 failure(s): /src/A.php, /src/B.php.', ['failed' => ['/src/A.php', '/src/B.php']]],
             'ofType' => [static fn(): \Throwable => UnnamedMetadataException::ofType('stdClass'), 3163, '[DI_3163] Cannot register an entry of type \'stdClass\': it has no public string $name or $className.', ['type' => 'stdClass']],
             'missingService' => [static fn(): \Throwable => IncompleteGraphException::missingService('cache', 'report'), 3134, '[DI_3134] Cannot compile \'report\': it needs \'cache\', which nothing provides.', ['serviceId' => 'cache', 'consumer' => 'report']],
             'missingArgument' => [static fn(): \Throwable => IncompleteGraphException::missingArgument(id: 'mailer', class: 'SmtpMailer', parameter: 'dsn'), 3134, '[DI_3134] Cannot compile \'mailer\': nothing provides $dsn of SmtpMailer.', ['serviceId' => 'mailer', 'consumer' => 'SmtpMailer', 'parameter' => 'dsn']],
