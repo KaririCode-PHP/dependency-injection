@@ -9,7 +9,7 @@
 `ClassDiscoveryBridge` takes class names, or the metadata that
 kariricode/class-discovery returns, and registers what the DI attributes
 declare. Its tests used stand-ins for the metadata. Run with the released
-class-discovery 3.2.1, version 5.1.1 showed five faults:
+class-discovery 3.2.1, version 5.1.1 showed four faults:
 
 1. The result of a directory scan was refused (3161) at the first interface
    or trait, because `class_exists()` is false for both.
@@ -18,8 +18,6 @@ class-discovery 3.2.1, version 5.1.1 showed five faults:
    left the services before it in the container.
 4. A decorator class listed twice wrapped the service in it twice. A service
    class listed twice was already refused (3100).
-5. `#[Singleton(id: 'storage')]` on an interface was accepted, and failed
-   only when the service was requested.
 
 A second question was how much of the metadata can replace the bridge's own
 Reflection. The default scanners read tokens and load nothing, so the
@@ -37,8 +35,9 @@ name, so two `#[Tagged]` are one entry.
    refused batch leaves the container unchanged.
 2. **A type without DI attributes registers nothing**, whether it is a
    class, an interface, a trait or an enum. A name that is no type is still
-   refused (3161), and so is a lifecycle on a type that cannot be
-   instantiated (3101).
+   refused (3161). A lifecycle needs a type that can be instantiated (3101);
+   the bridge checks it, because `Binding` reads the name of an interface as
+   an alias.
 3. **An entry that names no class is refused** with
    `UnnamedMetadataException` (3163), a class of its own as Specification
    4.8.1 §8.4 asks.
@@ -68,7 +67,8 @@ optional parent is not installed from being loaded.
 
 - `registerFromMetadata($scanner->scan($paths)->getClasses())` works on a
   directory with interfaces, traits and enums.
-- A caller that relied on unnamed entries being skipped now gets 3163.
+- A caller that relied on unnamed entries being skipped now gets 3163. A
+  lifecycle on an interface or a trait gives 3101, where it gave 3161.
 - kariricode/class-discovery enters `require-dev`, so the pipeline is tested
   with the real package. It stays optional at run time.
 - The same decorator class registered by two separate calls still wraps

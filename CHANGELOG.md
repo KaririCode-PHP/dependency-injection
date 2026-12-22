@@ -20,6 +20,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 - `ClassDiscoveryBridge::registerFromMetadata()` refuses an entry without a
   class name (3163), which it used to skip.
+- A lifecycle attribute on an interface or a trait raises 3101, the type is
+  not instantiable, where it raised 3161, the class does not exist.
 
 ### Fixed
 
@@ -29,8 +31,6 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   without DI attributes registers nothing, where it raised 3161.
 - A decorator class listed twice in a batch is refused, where it wrapped the
   service twice.
-- A lifecycle attribute with an id on an interface or a trait is refused
-  (3101) at registration, where it failed on `get()`.
 
 ## [5.1.0] — 2026-12-17
 
