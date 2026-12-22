@@ -11,6 +11,9 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   a service are then loaded (ADR-011).
 - `UnnamedMetadataException` (3163, `DiCode::UnnamedMetadata`) and
   `BindingException::decoratorListedTwice()` (3106).
+- `DiscoveredContainer` and the `container:compile` command: an application
+  declares its services with attributes, scans them in development and
+  compiles them on deployment, with one line changed (ADR-014).
 - `ClassDiscoveryBridge::registerFromDiscovery()` takes the `DiscoveryResult`
   of class-discovery and refuses a scan that failed on some of its files with
   `IncompleteDiscoveryException` (3164, `DiCode::IncompleteDiscovery`).
@@ -29,7 +32,7 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 - `benchmarks/competition`: the same graph in Symfony, PHP-DI, Nette,
   Laravel, League and Pimple. The `compiled-container` lane of
   `kcode perf:cachegrind` keeps what the compiled container gained.
-- ADR-011, ADR-012, ADR-013.
+- ADR-011, ADR-012, ADR-013, ADR-014.
 
 ### Changed
 

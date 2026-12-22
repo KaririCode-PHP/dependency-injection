@@ -10,6 +10,7 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
     ├── Discovered services as one batch (ADR-011)
     ├── Graph checked before compiling (ADR-012)
     ├── Direct compiled services and Fibers (ADR-013)
+    ├── Container of an application (ADR-014)
     └── Delivery: gates and supply chain (ADR-007), toolchain (ADR-008)
 ```
 
@@ -29,5 +30,6 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-011](adr/ADR-011-discovered-services-are-one-batch.md) | Discovered services are checked as one batch |
 | [ADR-012](adr/ADR-012-graph-checked-before-compiling.md) | The graph is checked before it is compiled |
 | [ADR-013](adr/ADR-013-direct-compiled-services-and-fibers.md) | Compiled services build each other, and Fibers share a container |
+| [ADR-014](adr/ADR-014-the-container-of-an-application.md) | The container of an application: scanned, or compiled by container:compile |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |

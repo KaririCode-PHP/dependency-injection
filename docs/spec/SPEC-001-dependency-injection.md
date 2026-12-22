@@ -105,6 +105,10 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 `registerFromDiscovery(DiscoveryResult)`, `registerFromClassNames(list<string>)` and `registerFromMetadata(iterable<string|object>)` register what the DI attributes of each class declare; the first refuses a scan with errors (3164), and a metadata object gives its class in a public string `name` or `className`. A call registers the whole batch or nothing: every class is checked against the container and the rest of the batch before the container changes. A type without DI attributes registers nothing. `ATTRIBUTES` lists the class attributes the bridge reads, for a filtered scan (ADR-011).
 
+### 3.6 `DiscoveredContainer`
+
+`load()` gives the container compiled to `$file`, or a new one with the services that a scan of the directories finds, and binds itself in it. `compile(Container $booted)` writes the file from a new scan: the booted container tells which ids are provided at run time and which contextual bindings exist. `Console\CompileContainerCommand` is `container:compile` (ADR-014).
+
 ---
 
 ## 4. Binding Model
@@ -296,13 +300,13 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 12 | `DependencyInjectionException` (interface), `DiCode` and ten exceptions |
-| Integration/ | 1 | `ClassDiscoveryBridge` |
+| Integration/ | 3 | `ClassDiscoveryBridge`, `DiscoveredContainer`, `Console\CompileContainerCommand` |
 | Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **46** | 5 124 lines |
-| tests | 93 | 31 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **48** | 5 302 lines |
+| tests | 95 | 32 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 
