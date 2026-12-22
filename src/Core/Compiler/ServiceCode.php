@@ -63,6 +63,9 @@ final class ServiceCode
     /** @var array<string, bool> Class → whether building it runs code of its own. */
     private array $runsCode = [];
 
+    /** @var array<string, bool> Id → whether building it may run code that is not generated. */
+    private array $runs = [];
+
     /** @var array<string, int> The services that ask for something at run time, each with the number of its bit. */
     private array $askers = [];
 
@@ -79,6 +82,9 @@ final class ServiceCode
 
     /** Whether the context is known to be direct at this point of the method: it was asked, and only generated code ran since. */
     private bool $direct = false;
+
+    /** Whether other code may have run since the service being written was begun. */
+    private bool $ran = false;
 
     /**
      * @param array<string, Binding>      $bindings The compiled services by id.
@@ -182,9 +188,10 @@ final class ServiceCode
         }
 
         $this->code[$binding->id] = '';
-        $caller = [$this->level, $this->deepest, $this->shared, $this->direct, $this->writing];
+        $caller = [$this->level, $this->deepest, $this->shared, $this->direct, $this->ran, $this->writing];
         $this->code[$binding->id] = $this->method($binding);
-        [$this->level, $this->deepest, $this->shared, $this->direct, $this->writing] = $caller;
+        $this->runs[$binding->id] = $this->ran;
+        [$this->level, $this->deepest, $this->shared, $this->direct, $this->ran, $this->writing] = $caller;
     }
 
     private function method(Binding $binding): string
@@ -199,7 +206,7 @@ final class ServiceCode
         // A closure would copy the array that $s refers to.
         $this->shared = $scoped ? '$c->shared' : '$s';
         $this->direct = false;
-        $this->writing = $binding->id;
+        $this->begin($binding);
 
         $body = match ($binding->scope) {
             Scope::Transient => $this->transient($binding),
@@ -211,22 +218,23 @@ final class ServiceCode
     }
 
     // ── Decorators ───────────────────────────────────────────────────────
+    //
+    // The decorators known when compiling are written around the service. The container applies the others, and those
+    // that code which ran while the service was being built added to them: from then on the context asks.
 
-    /** An asking context applies the decorators when it keeps the service. */
+    /** A shared service: the container decorates the one it asked for. */
     private function undecorated(Binding $binding): string
     {
         $service = $this->build($binding);
-        $written = $this->chain($binding, $service);
 
-        return null === $written ? "\$c->direct ? \$c->decorate({$this->key($binding)}, {$service}) : {$service}" : $this->either($written, $service);
+        return $this->finished(binding: $binding, service: $service, asking: 'finish');
     }
 
     private function decorated(Binding $binding): string
     {
         $service = $this->build($binding);
-        $applied = "\$c->decorate({$this->key($binding)}, {$service})";
 
-        return $this->either($this->chain($binding, $service) ?? $applied, $applied);
+        return $this->finished(binding: $binding, service: $service, asking: 'decorate');
     }
 
     private function transient(Binding $binding): string
@@ -236,9 +244,34 @@ final class ServiceCode
             : "\$service = {$this->build($binding)};\n\n        return \$c->direct ? \$service : \$c->decorate({$this->key($binding)}, \$service);";
     }
 
-    private function either(string $direct, string $asking): string
+    /** @param string $asking What an asking context does with the service. */
+    private function finished(Binding $binding, string $service, string $asking): string
     {
-        return $direct === $asking ? $direct : "\$c->direct ? {$direct} : {$asking}";
+        $ran = $this->ran;
+        $written = $this->chain($binding, $ran ? '$t' : $service);
+
+        if (null === $written) {
+            return "\$c->{$asking}({$this->key($binding)}, {$service})";
+        }
+
+        if ($ran) {
+            return $this->unlessAsking(binding: $binding, service: $service, direct: $written, asking: $asking);
+        }
+
+        // Nothing ran that could add one, so the context is what it was before the service.
+        $applied = 'finish' === $asking ? $service : "\$c->decorate({$this->key($binding)}, {$service})";
+
+        return $written === $applied ? $service : "\$c->direct ? {$written} : {$applied}";
+    }
+
+    /**
+     * One variable is enough for them all: each is read as soon as it is written.
+     *
+     * @param string $direct The code of what a direct context gives, around `$t`.
+     */
+    private function unlessAsking(Binding $binding, string $service, string $direct = '$t', string $asking = 'decorate'): string
+    {
+        return "(null !== (\$t = {$service}) && \$c->direct ? {$direct} : \$c->{$asking}({$this->key($binding)}, \$t))";
     }
 
     private function key(Binding $binding): string
@@ -290,9 +323,18 @@ final class ServiceCode
         }
 
         $arguments = $this->arguments($concrete);
-        $this->direct = $this->direct && null !== $arguments && ! $this->runsCode($concrete);
+
+        if (null === $arguments || $this->runsCode($concrete)) {
+            $this->otherCodeRuns();
+        }
 
         return null === $arguments ? "\$c->autowire({$class}::class{$this->asker()})" : $this->construction($class, $arguments);
+    }
+
+    private function otherCodeRuns(): void
+    {
+        $this->direct = false;
+        $this->ran = true;
     }
 
     /** @param class-string $class */
@@ -329,7 +371,7 @@ final class ServiceCode
         $binding = $this->bindings[$id] ?? null;
 
         if (null === $binding) {
-            $this->direct = false;
+            $this->otherCodeRuns();
 
             return "{$this->shared}[{$key}] ?? \$c->get({$key}{$this->asker()})";
         }
@@ -365,6 +407,7 @@ final class ServiceCode
         }
 
         $this->direct = false;
+        $this->ran = $this->ran || ($this->runs[$binding->id] ?? true);
 
         return "\$this->{$this->methods[$binding->id]}(\$c, {$this->shared})";
     }
@@ -382,21 +425,39 @@ final class ServiceCode
             return null;
         }
 
-        $consumer = $this->writing;
-        $this->writing = $binding->id;
+        return self::MARK . '[' . $this->key($binding) . self::MARK . $this->written($binding) . self::MARK . ']' . self::MARK;
+    }
+
+    private function written(Binding $binding): string
+    {
+        [$consumer, $ran] = [$this->writing, $this->begin($binding)];
         $this->written[$binding->id] = true;
         ++$this->level;
         $code = $this->build($binding);
         --$this->level;
-        $this->writing = $consumer;
 
-        // As its own method does, one that is not shared is decorated when code that ran meanwhile asked for it. One
-        // variable is enough for them all: each is read as soon as it is written.
-        if (Scope::Singleton !== $binding->scope && ! $this->direct) {
-            $code = "(null === (\$t = {$code}) || \$c->direct ? \$t : \$c->decorate({$this->key($binding)}, \$t))";
+        // As in a method of its own.
+        if (Scope::Singleton === $binding->scope) {
+            $code = $this->ran ? $this->unlessAsking(binding: $binding, service: $code, asking: 'finish') : $code;
+        } elseif (! $this->direct) {
+            $code = $this->unlessAsking(binding: $binding, service: $code);
         }
 
-        return self::MARK . '[' . $this->key($binding) . self::MARK . $code . self::MARK . ']' . self::MARK;
+        $this->runs[$binding->id] = $this->ran;
+        $this->ran = $this->ran || $ran;
+        $this->writing = $consumer;
+
+        return $code;
+    }
+
+    /** @return bool Whether other code may have run for the one that was being written. */
+    private function begin(Binding $binding): bool
+    {
+        $ran = $this->ran;
+        $this->ran = false;
+        $this->writing = $binding->id;
+
+        return $ran;
     }
 
     // ── Arguments ────────────────────────────────────────────────────────
@@ -470,7 +531,7 @@ final class ServiceCode
             return [$type, $parameter->nullable];
         }
 
-        $this->direct = false;
+        $this->otherCodeRuns();
         $fallback = $parameter->optional ? $this->exportDefault($parameter) : 'null';
         $id = var_export($type, true);
 

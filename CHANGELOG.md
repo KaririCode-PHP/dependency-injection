@@ -4,6 +4,17 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+
+- **A compiled container applies a decorator added while its service is being
+  built**, as the container that is not compiled does (ADR-013, #22). An
+  application could have the decorator in development and lose it in
+  production. 5.2.0 to 5.3.1 have the defect.
+- A constructor inherited from a class that promotes a parameter counts as code
+  that runs when the subclass gives that property a `set` hook.
+
+Compile again to get the correction: it is in the generated code.
+
 ## [5.3.1] — 2026-12-22
 
 ### Fixed

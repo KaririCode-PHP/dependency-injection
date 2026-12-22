@@ -20,7 +20,7 @@ use Random\Randomizer;
  * class needs, and a dependency may be chosen by a closure; both are
  * registered at run time, compiled or not.
  *
- * @phpstan-type Service array{index: int, id: string, class: string, scope: string, contract: bool, number: string|null, below: array<int, true>}
+ * @phpstan-type Service array{index: int, id: string, class: string, scope: string, contract: bool, number: string|null}
  */
 final class RandomGraph
 {
@@ -134,13 +134,11 @@ final class RandomGraph
     {
         $scope = ['shared', 'shared', 'shared', 'shared', 'shared', 'new', 'new', 'unbound', 'scoped', 'lazy', 'given'][$this->between(0, 10)];
         $contract = 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(4);
-        $below = [];
         $needs = [];
         $parameters = [];
 
         for ($left = $this->between(0, min(4, $index)); $left > 0; $left--) {
             $dependency = $this->services[$this->oneIn(4) ? $this->between(0, $index - 1) : $this->between(max(0, $index - 4), $index - 1)];
-            $below += [$dependency['index'] => true] + $dependency['below'];
             $needs[] = $dependency['id'];
             $parameters['$d' . $left] = match (true) {
                 'given' === $scope => "\\{$dependency['id']}",
@@ -174,7 +172,6 @@ final class RandomGraph
             'scope' => $scope,
             'contract' => $contract,
             'number' => 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(10) ? (string) (100 + $index) : null,
-            'below' => $below,
         ];
 
         return "interface I{$index} {}\n"
@@ -214,8 +211,7 @@ final class RandomGraph
     }
 
     /**
-     * What a constructor does. A decorator given to a service under
-     * construction is not drawn: compiled, it is finished as it was begun (ADR-013).
+     * What a constructor does.
      *
      * @param Service $actor
      * @param Service $target
@@ -223,7 +219,6 @@ final class RandomGraph
     private function act(array $actor, array $target): void
     {
         $id = $target['id'];
-        $above = $actor['index'] === $target['index'] || isset($target['below'][$actor['index']]);
         $give = fn(Container $c) => $c->instance($id, $this->other($target));
 
         // A decorator acts as well.
@@ -234,7 +229,7 @@ final class RandomGraph
             2 => \in_array($target['scope'], ['unbound', 'lazy', 'given'], true)
                 ? ["gives {$id}", $give, true]
                 : ["replaces {$id}", fn(Container $c) => $c->replace($id, "{$this->namespace}\\R{$target['index']}"), true],
-            3 => ! $target['contract'] || 'lazy' === $target['scope'] || $above
+            3 => ! $target['contract'] || 'lazy' === $target['scope']
                 ? ['does nothing', static fn() => null, true]
                 : ["decorates {$id}", fn(Container $c) => $c->decorate($id, "{$this->namespace}\\D{$target['index']}"), true],
             4 => ["asks for {$id}", static fn(Container $c, Journal $j) => $j->add('  ' . $j->name($c->get($id))), $this->oneIn(2)],

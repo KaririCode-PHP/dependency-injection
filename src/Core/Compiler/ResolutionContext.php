@@ -47,6 +47,9 @@ final class ResolutionContext
 
     public private(set) bool $direct = true;
 
+    /** Whether the shared services are decorated here, and not by the container that asks for each. */
+    private bool $decorates = true;
+
     /** The container's own, by reference: the first of the two that needs it creates it. */
     private ?InstanceBuilder $builder = null;
 
@@ -90,6 +93,7 @@ final class ResolutionContext
         $owner = \WeakReference::create($container);
         $context = new self($owner);
         $context->direct = false;
+        $context->decorates = false;
         $context->builder = $builder;
         $context->shared = new AskedServices(container: $owner, shared: $shared, replaced: $replaced, keeps: false);
 
@@ -99,7 +103,7 @@ final class ResolutionContext
     /**
      * The generated methods that are running hold this context and a
      * reference to $shared: what they have still to build asks the container
-     * from here on, and what they are building is finished as it was begun.
+     * from here on, and finish() what they are building.
      *
      * @param array<string, mixed> $shared   The container's own array, by reference, which $shared must no longer be.
      * @param array<string, true>  $replaced Ids whose compiled definition no longer counts, by reference.
@@ -166,6 +170,12 @@ final class ResolutionContext
         $this->scopes ??= $this->owner()->scopes;
 
         return $this->scopes->remember(scope: $scope, id: $id, factory: $factory);
+    }
+
+    /** Decorates a shared service, unless the container does it when it keeps the one it asked for. */
+    public function finish(string $id, mixed $instance): mixed
+    {
+        return $this->decorates ? $this->decorate($id, $instance) : $instance;
     }
 
     public function decorate(string $id, mixed $instance): mixed
