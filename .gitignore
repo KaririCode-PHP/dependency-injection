@@ -1,4 +1,5 @@
 /vendor/
+/benchmarks/competition/vendor
 /.kcode/
 /build/
 /sbom.cdx.json

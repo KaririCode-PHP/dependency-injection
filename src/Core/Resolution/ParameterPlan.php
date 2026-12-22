@@ -70,12 +70,13 @@ final readonly class ParameterPlan
             return null;
         }
 
-        $declaring = $parameter->getDeclaringClass();
+        $name = $type->getName();
 
-        return match (strtolower($type->getName())) {
-            'self', 'static' => $declaring?->getName(),
-            'parent' => ($declaring?->getParentClass() ?: null)?->getName(),
-            default => $type->getName(),
+        // The longest of the relative names has six letters, and reflecting the declaring class costs more than the rest.
+        return match (\strlen($name) > 6 ? null : strtolower($name)) {
+            'self', 'static' => $parameter->getDeclaringClass()?->getName(),
+            'parent' => ($parameter->getDeclaringClass()?->getParentClass() ?: null)?->getName(),
+            default => $name,
         };
     }
 }

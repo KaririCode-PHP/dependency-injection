@@ -13,11 +13,13 @@ use KaririCode\DependencyInjection\Core\Binding\ContextualBindingBuilder;
 use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
 use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Compiler\AutowiredDefinitions;
 use KaririCode\DependencyInjection\Core\Compiler\CompilationSource;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\FailureOrigin;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
-use KaririCode\DependencyInjection\Core\Lazy\LazyFactory;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
+use KaririCode\DependencyInjection\Core\Resolution\InstanceBuilder;
 use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
 use KaririCode\DependencyInjection\Event\ResolutionFailed;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
@@ -25,6 +27,7 @@ use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
+use KaririCode\DependencyInjection\Exception\DiCode;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Provider\DeferredProvider;
 use Psr\Container\ContainerInterface;
@@ -35,10 +38,10 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * BindableContainer for providers and PSR-11 for everyone else.
  *
  * get() tries, in order: cached singleton → instance() value → deferred
- * provider → compiled definition → binding → auto-wiring. The last three run
- * under an id-level guard, so a cycle through classes, factories, aliases or
- * compiled code raises CircularDependencyException instead of exhausting the
- * stack. NotFoundException is thrown only for the requested id; a missing
+ * provider → compiled definition → binding → auto-wiring. The last two run
+ * with the id marked, so a cycle through classes, factories or aliases raises
+ * CircularDependencyException instead of exhausting the stack; compiled
+ * definitions have no cycle of their own. NotFoundException is thrown only for the requested id; a missing
  * dependency is ContainerException 3115.
  *
  * Preconditions: bind while providers register and resolve from boot() on.
@@ -46,9 +49,11 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  * explicitly. freeze() seals bindings, contextual bindings and decorators;
  * instance() stays writable because it holds runtime values.
  *
- * Thread-safety: not coroutine-safe while writing. Resolution fills the
- * singleton cache, so share a container across coroutines only after its
- * singletons are warm, and give every unit of work its own scope.
+ * Thread-safety: Fibers may share a container (ADR-013). A cycle is judged
+ * by the call stack that asks, the first shared service built is the one
+ * every Fiber gets, and a scope belongs to the Fiber that began it. A Swoole
+ * coroutine is not a Fiber: build the shared services before sharing the
+ * container. Bind while the application boots, before it serves.
  *
  * Side effects: bind(), instance() and the other registration methods change
  * configuration; get() may build services, cache singletons and scoped
@@ -74,6 +79,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final class Container implements BindableContainer, ContainerInterface
 {
+    /** The ids under which the container gives itself. */
+    private const array SELF = [self::class => true, ContainerInterface::class => true, BindableContainer::class => true];
+
     public readonly BindingRegistry $bindings;
 
     public readonly ScopeRegistry $scopes;
@@ -84,9 +92,12 @@ final class Container implements BindableContainer, ContainerInterface
     private readonly ContextualBindingRegistry $contextual;
     private readonly DecoratorRegistry $decorators;
     private readonly AutoWiringResolver $resolver;
-    private readonly LazyFactory $lazyFactory;
+    private readonly InstanceBuilder $builder;
     private ?CompiledDefinitions $compiled = null;
-    private ?ResolutionContext $context = null;
+
+    /** How compiled services build each other; null once the container must take part in every build. */
+    private ?ResolutionContext $direct = null;
+    private ?ResolutionContext $asking = null;
 
     /** @var array<string, mixed> values registered with instance(), null included */
     private array $instances = [];
@@ -113,11 +124,7 @@ final class Container implements BindableContainer, ContainerInterface
         $this->contextual = new ContextualBindingRegistry();
         $this->decorators = new DecoratorRegistry();
         $this->resolver = new AutoWiringResolver($this->contextual);
-        $this->lazyFactory = new LazyFactory();
-
-        $this->instances[self::class] = $this;
-        $this->instances[ContainerInterface::class] = $this;
-        $this->instances[BindableContainer::class] = $this;
+        $this->builder = new InstanceBuilder($this->resolver, $this->decorators);
     }
 
     /** Container backed by definitions generated with ContainerCompiler. */
@@ -126,6 +133,10 @@ final class Container implements BindableContainer, ContainerInterface
         $container = new self($events);
         $container->compiled = $compiled;
         $compiled->configure($container);
+
+        if ($compiled instanceof AutowiredDefinitions && ! $events instanceof EventDispatcherInterface) {
+            $container->direct = ResolutionContext::direct(container: $container, builder: $container->builder, shared: $container->singletons);
+        }
 
         return $container;
     }
@@ -139,21 +150,24 @@ final class Container implements BindableContainer, ContainerInterface
     #[\Override]
     public function get(string $id): mixed
     {
+        if (isset($this->singletons[$id])) {
+            return $this->singletons[$id];
+        }
+
         try {
             return $this->resolve($id);
         } catch (NotFoundException $exception) {
-            $failure = $exception->serviceId === $id ? $exception : ContainerException::dependencyNotFound($id, $exception);
+            $failure = $exception->serviceId === $id
+                ? $exception
+                : ContainerException::dependencyNotFound($this->failing($id, $exception), $exception);
         } catch (DependencyInjectionException $exception) {
             $failure = $exception;
         } catch (\Throwable $exception) {
-            $failure = ContainerException::resolutionFailed($id, $exception);
+            $failure = ContainerException::resolutionFailed($this->failing($id, $exception), $exception);
         }
 
-        // Outermost call only: resolve() has already released every guard
-        // entry of the failed chain, so an empty guard means no caller is
-        // still resolving. Kept off the success path on purpose.
-        if ([] === $this->resolving) {
-            $this->events?->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
+        if ($this->events instanceof EventDispatcherInterface && [] === $this->building()) {
+            $this->events->dispatch(new ResolutionFailed(id: $id, code: $failure->getCode(), exception: $failure::class));
         }
 
         throw $failure;
@@ -164,6 +178,7 @@ final class Container implements BindableContainer, ContainerInterface
     {
         return isset($this->singletons[$id])
             || \array_key_exists($id, $this->instances)
+            || isset(self::SELF[$id])
             || $this->bindings->has($id)
             || ($this->compiled instanceof CompiledDefinitions && $this->compiled->has($id))
             || isset($this->deferred[$id])
@@ -183,11 +198,11 @@ final class Container implements BindableContainer, ContainerInterface
     #[\Override]
     public function bind(string $abstract, callable|string|null $concrete = null, bool $singleton = false): void
     {
-        $this->register(new Binding(
-            id: $abstract,
-            concrete: $this->concreteFor($abstract, $concrete),
-            scope: $singleton ? Scope::Singleton : Scope::Transient,
-        ));
+        $scope = $singleton ? Scope::Singleton : Scope::Transient;
+
+        $this->register(null === $concrete
+            ? $this->selfBinding($abstract, $scope)
+            : new Binding(id: $abstract, concrete: $this->concreteFor($abstract, $concrete), scope: $scope));
     }
 
     /** Pre-built value of any type, null included; wins over bindings and compiled definitions. */
@@ -197,6 +212,7 @@ final class Container implements BindableContainer, ContainerInterface
         unset($this->singletons[$abstract]);
         $this->scopes->forget($abstract);
         $this->instances[$abstract] = $value;
+        $this->overrideCompiled($abstract);
     }
 
     /**
@@ -216,7 +232,9 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function scoped(string $abstract, callable|string|null $concrete = null, string $scope = 'request'): void
     {
-        $this->register(new Binding(id: $abstract, concrete: $this->concreteFor($abstract, $concrete), scope: Scope::Scoped, scopeName: $scope));
+        $this->register(null === $concrete
+            ? $this->selfBinding(abstract: $abstract, scope: Scope::Scoped, scopeName: $scope)
+            : new Binding(id: $abstract, concrete: $this->concreteFor($abstract, $concrete), scope: Scope::Scoped, scopeName: $scope));
     }
 
     /**
@@ -243,6 +261,7 @@ final class Container implements BindableContainer, ContainerInterface
     public function register(Binding $binding): void
     {
         $this->bindings->set($binding);
+        $this->bindAutowired($binding->id);
     }
 
     /**
@@ -262,6 +281,7 @@ final class Container implements BindableContainer, ContainerInterface
 
         unset($this->singletons[$abstract]);
         $this->scopes->forget($abstract);
+        $this->bindAutowired($abstract);
     }
 
     public function when(string $consumer): ContextualBindingBuilder
@@ -281,6 +301,7 @@ final class Container implements BindableContainer, ContainerInterface
     public function decorate(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
         $this->decorators->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
+        $this->direct = null;
     }
 
     // ── Scopes ───────────────────────────────────────────────────────────
@@ -309,6 +330,7 @@ final class Container implements BindableContainer, ContainerInterface
         if ($this->isDeferred($provider)) {
             foreach ($provider->provides() as $id) {
                 $this->deferred[$id] = $provider;
+                $this->overrideCompiled($id);
             }
 
             return;
@@ -347,7 +369,7 @@ final class Container implements BindableContainer, ContainerInterface
      */
     public function make(string $id, array $parameters = []): mixed
     {
-        return $this->applyDecorators($id, $this->buildInstance($this->classFor($id), $parameters));
+        return $this->decorated($id, $this->builder->build(class: $this->classFor($id), container: $this, overrides: $parameters));
     }
 
     /**
@@ -398,7 +420,7 @@ final class Container implements BindableContainer, ContainerInterface
             bindings: $this->bindings,
             contextual: $this->contextual,
             decorators: $this->decorators,
-            provided: array_map(\strval(...), array_keys($this->instances + $this->deferred)),
+            provided: array_map(\strval(...), array_keys(self::SELF + $this->instances + $this->deferred)),
         );
     }
 
@@ -424,10 +446,6 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function resolve(string $id): mixed
     {
-        if (isset($this->singletons[$id])) {
-            return $this->singletons[$id];
-        }
-
         if (\array_key_exists($id, $this->instances)) {
             return $this->instances[$id];
         }
@@ -435,11 +453,20 @@ final class Container implements BindableContainer, ContainerInterface
         if (isset($this->deferred[$id])) {
             $this->registerDeferred($this->deferred[$id]);
 
-            return $this->resolve($id);
+            return $this->singletons[$id] ?? $this->resolve($id);
+        }
+
+        // No guard: compiled services have no cycle (ADR-012), and one through a factory comes back here.
+        if (null !== $this->direct && $this->compiled?->has($id) && ! \Fiber::getCurrent() instanceof \Fiber) {
+            return $this->compiled->resolve($id, $this->direct);
+        }
+
+        if (isset(self::SELF[$id])) {
+            return $this;
         }
 
         if (isset($this->resolving[$id])) {
-            throw CircularDependencyException::detected([...array_keys($this->resolving), $id]);
+            $this->refuseCycle($id);
         }
 
         $this->resolving[$id] = true;
@@ -456,10 +483,75 @@ final class Container implements BindableContainer, ContainerInterface
         return $value;
     }
 
+    /** instance() values and deferred providers come before a compiled definition, so compiled services must ask. */
+    private function overrideCompiled(string $id): void
+    {
+        if ($this->compiled?->has($id)) {
+            $this->direct = null;
+        }
+
+        $this->bindAutowired($id);
+    }
+
+    /** A class compiled without a binding gives way to one registered at run time. */
+    private function bindAutowired(string $id): void
+    {
+        if ($this->compiled instanceof AutowiredDefinitions && $this->compiled->autowires($id)) {
+            $this->direct = null;
+        }
+    }
+
+    /**
+     * An id under resolution is a cycle when this call stack is the one
+     * resolving it. Another Fiber has a stack of its own (ADR-013).
+     */
+    private function refuseCycle(string $id): void
+    {
+        $chain = $this->building();
+        $before = $chain;
+        array_pop($before); // the call that found the id marked
+
+        if (\in_array(needle: $id, haystack: $before, strict: true)) {
+            throw CircularDependencyException::detected($chain);
+        }
+    }
+
+    /**
+     * Read from the stack, so that resolving a service costs nothing: only a
+     * failure or an id already under resolution asks.
+     *
+     * @return list<string> The ids this call stack is resolving, outermost first.
+     */
+    private function building(): array
+    {
+        $ids = [];
+
+        foreach (debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT) as $frame) {
+            ['object' => $object, 'function' => $function, 'args' => $arguments] = $frame + ['object' => null, 'function' => '', 'args' => []];
+            $id = $arguments[0] ?? null;
+
+            if ($object === $this && 'resolve' === $function && \is_string($id)) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_reverse($ids);
+    }
+
+    /** The service that failed: the one asked for, or a compiled one that was being built for it. */
+    private function failing(string $id, \Throwable $exception): string
+    {
+        if (null === $this->direct || ! $this->compiled instanceof CompiledDefinitions) {
+            return $id;
+        }
+
+        return new FailureOrigin($this->compiled)->of($exception) ?? $id;
+    }
+
     private function resolveEntry(string $id): mixed
     {
         if ($this->compiled instanceof CompiledDefinitions && $this->compiled->has($id)) {
-            return $this->compiled->resolve($id, $this->context());
+            return $this->resolveCompiled($this->compiled, $id);
         }
 
         $binding = $this->bindings->find($id);
@@ -468,30 +560,41 @@ final class Container implements BindableContainer, ContainerInterface
             return $this->resolveBinding($binding);
         }
 
+        if ($this->compiled instanceof AutowiredDefinitions && $this->compiled->autowires($id)) {
+            return $this->resolveCompiled($this->compiled, $id);
+        }
+
         if ($this->isAutowirable($id)) {
             /** @var class-string $id isAutowirable() checks class_exists(); the analysers do not carry a narrowing out of a method that does more than check a type (E-077) */
-            return $this->applyDecorators($id, $this->buildInstance($id));
+            return $this->decorated($id, $this->builder->build($id, $this));
         }
 
         throw class_exists($id) ? NotFoundException::notInstantiable($id) : NotFoundException::serviceNotFound($id);
     }
 
-    private function resolveBinding(Binding $binding): mixed
+    private function resolveCompiled(CompiledDefinitions $compiled, string $id): mixed
     {
-        return match ($binding->scope) {
-            Scope::Transient => $this->buildDecorated($binding),
-            Scope::Singleton => $this->cachedSingleton($binding->id, fn(): mixed => $this->buildDecorated($binding)),
-            Scope::Scoped => $this->cachedScoped(
-                scope: (string) $binding->scopeName,
-                id: $binding->id,
-                factory: fn(): mixed => $this->buildDecorated($binding),
-            ),
-        };
+        $this->asking ??= ResolutionContext::asking(container: $this, builder: $this->builder, shared: $this->singletons);
+        $service = $compiled->resolve($id, $this->asking);
+
+        // A shared service was kept with its decorators, or another Fiber's was.
+        return $this->singletons[$id] ?? $service;
     }
 
-    private function buildDecorated(Binding $binding): mixed
+    private function resolveBinding(Binding $binding): mixed
     {
-        return $this->applyDecorators($binding->id, $this->build($binding));
+        if (Scope::Scoped === $binding->scope) {
+            return $this->scopes->remember(
+                scope: (string) $binding->scopeName,
+                id: $binding->id,
+                factory: fn(): mixed => $this->decorated($binding->id, $this->build($binding)),
+            );
+        }
+
+        $service = $this->decorated($binding->id, $this->build($binding));
+
+        // Two Fibers may have built it at once: the first to finish is the one kept.
+        return Scope::Singleton === $binding->scope ? $this->singletons[$binding->id] ??= $service : $service;
     }
 
     private function build(Binding $binding): mixed
@@ -507,11 +610,16 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         if (ConcreteKind::Alias === $binding->kind) {
-            return $this->resolve($concrete);
+            return $this->singletons[$concrete] ?? $this->resolve($concrete);
         }
 
         /** @var class-string $concrete the analysers cannot tie the kind of a binding to the type of its concrete; Binding validates a ClassName at construction (E-077) */
-        return $binding->lazy ? $this->buildLazy($concrete) : $this->buildInstance($concrete);
+        return $binding->lazy ? $this->builder->lazy($concrete, $this) : $this->builder->build($concrete, $this);
+    }
+
+    private function decorated(string $id, mixed $instance): mixed
+    {
+        return $this->decorators->has($id) ? $this->builder->decorate(id: $id, instance: $instance, container: $this) : $instance;
     }
 
     private function invokeFactory(string $id, \Closure $factory): mixed
@@ -523,60 +631,6 @@ final class Container implements BindableContainer, ContainerInterface
         } catch (\Throwable $exception) {
             throw ContainerException::factoryError($id, $exception);
         }
-    }
-
-    /**
-     * @param class-string         $class
-     * @param array<string, mixed> $overrides
-     */
-    private function buildInstance(string $class, array $overrides = []): object
-    {
-        $this->resolver->beginResolving($class);
-
-        try {
-            /** @psalm-suppress MixedMethodCall Psalm cannot type the constructor of a class known only as a class-string; building any class is the container's job (E-077) */
-            return new $class(...$this->resolver->resolveParameters(class: $class, container: $this, overrides: $overrides));
-        } finally {
-            $this->resolver->endResolving($class);
-        }
-    }
-
-    /** @param class-string $class */
-    private function buildLazy(string $class): object
-    {
-        return $this->lazyFactory->lazyConstruct(
-            $class,
-            fn(): array => $this->resolver->resolveParameters($class, $this),
-        );
-    }
-
-    /** @param \Closure(): mixed $factory */
-    private function cachedSingleton(string $id, \Closure $factory): mixed
-    {
-        if (isset($this->singletons[$id])) {
-            return $this->singletons[$id];
-        }
-
-        return $this->singletons[$id] = $factory();
-    }
-
-    /** @param \Closure(): mixed $factory */
-    private function cachedScoped(string $scope, string $id, \Closure $factory): mixed
-    {
-        return $this->scopes->remember(scope: $scope, id: $id, factory: $factory);
-    }
-
-    private function applyDecorators(string $id, mixed $instance): mixed
-    {
-        if (! \is_object($instance) || ! $this->decorators->has($id)) {
-            return $instance;
-        }
-
-        foreach ($this->decorators->chainFor($id) as $decorator) {
-            $instance = $this->buildInstance($decorator['class'], [$decorator['parameter'] => $instance]);
-        }
-
-        return $instance;
     }
 
     /** @phpstan-assert-if-true DeferredProvider $provider */
@@ -598,16 +652,12 @@ final class Container implements BindableContainer, ContainerInterface
     }
 
     /**
-     * @param callable|string|null $concrete
+     * @param callable|string $concrete
      *
      * @return \Closure|string Factory closure, class name or alias id.
      */
-    private function concreteFor(string $abstract, callable|string|null $concrete): \Closure|string
+    private function concreteFor(string $abstract, callable|string $concrete): \Closure|string
     {
-        if (null === $concrete) {
-            return $this->selfConcrete($abstract);
-        }
-
         if (! \is_string($concrete)) {
             return $concrete(...);
         }
@@ -623,15 +673,18 @@ final class Container implements BindableContainer, ContainerInterface
         return $concrete(...);
     }
 
-    private function selfConcrete(string $abstract): string
+    /** Binding checks that the class can be built, so asking here as well would read it twice. */
+    private function selfBinding(string $abstract, Scope $scope, ?string $scopeName = null): Binding
     {
-        if ($this->isAutowirable($abstract)) {
-            return $abstract;
+        if (! class_exists($abstract) && ! interface_exists($abstract)) {
+            throw BindingException::idNotInstantiable($abstract);
         }
 
-        throw class_exists($abstract) || interface_exists($abstract)
-            ? BindingException::interfaceWithoutConcrete($abstract)
-            : BindingException::idNotInstantiable($abstract);
+        try {
+            return new Binding(id: $abstract, concrete: $abstract, scope: $scope, scopeName: $scopeName);
+        } catch (BindingException $exception) {
+            throw DiCode::InvalidConcrete->value === $exception->getCode() ? BindingException::interfaceWithoutConcrete($abstract) : $exception;
+        }
     }
 
     /** @return class-string */
@@ -677,19 +730,5 @@ final class Container implements BindableContainer, ContainerInterface
         }
 
         return $this->autowirable[$id] = new \ReflectionClass($id)->isInstantiable();
-    }
-
-    private function context(): ResolutionContext
-    {
-        return $this->context ??= new ResolutionContext(
-            get: $this->get(...),
-            has: $this->has(...),
-            singleton: $this->cachedSingleton(...),
-            scoped: $this->cachedScoped(...),
-            decorate: $this->applyDecorators(...),
-            lazy: $this->buildLazy(...),
-            autowire: $this->buildInstance(...),
-            decorators: $this->decorators,
-        );
     }
 }

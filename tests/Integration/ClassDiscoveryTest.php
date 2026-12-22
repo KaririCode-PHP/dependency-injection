@@ -7,14 +7,13 @@ namespace KaririCode\DependencyInjection\Tests\Integration;
 use KaririCode\ClassDiscovery\Contract\DiscoveryResult;
 use KaririCode\ClassDiscovery\Core\Scanner\AttributeScanner;
 use KaririCode\ClassDiscovery\Core\Scanner\DirectoryScanner;
-use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
-use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\Clock;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\LoggedClock;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\SystemClock;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\Timer;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -50,21 +49,8 @@ final class ClassDiscoveryTest extends TestCase
     #[Test]
     public function theCompiledContainerResolvesTheSameGraph(): void
     {
-        $class = 'Discovered' . bin2hex(random_bytes(6));
-        $path = sys_get_temp_dir() . "/{$class}.php";
-        $source = self::containerOf(new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, self::SOURCES));
-
-        try {
-            new ContainerCompiler()->compile(source: $source->freeze(), outputPath: $path, className: $class, namespace: __NAMESPACE__);
-            require $path;
-        } finally {
-            is_file($path) && unlink($path);
-        }
-
-        $fqcn = __NAMESPACE__ . '\\' . $class;
-        $definitions = new $fqcn();
-        self::assertInstanceOf(CompiledDefinitions::class, $definitions);
-        $container = Container::fromCompiled($definitions);
+        $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, self::SOURCES);
+        $container = Compile::container(static fn(Container $c) => new ClassDiscoveryBridge($c)->registerFromMetadata($found->getClasses()));
 
         self::assertSame([], $container->missingRuntimeBindings());
         self::assertGraph($container);

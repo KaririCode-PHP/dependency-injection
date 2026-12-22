@@ -178,13 +178,14 @@ Each call registers the whole batch or, when it refuses a class, nothing ([ADR-0
 
 ## Performance
 
-`composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
+A request that boots the compiled container and builds 60 shared services takes 10.8 µs; the same graph takes 7.5 µs in Symfony, 26.8 µs in PHP-DI, 30.1 µs in Nette, 43.5 µs in Pimple and 224.4 µs in Laravel (PHP 8.4.28, OPcache, JIT off, 2-core VM). [benchmarks/competition](benchmarks/competition/README.md) has the other operations, the protocol and how to run it; compare columns, not runs. `composer bench` compares the runtime and the compiled container ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
 
 ## Limits
 
 - `lazy()` takes only instantiable user-defined classes: a factory or a pre-built instance cannot be lazy ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)).
+- Fibers may share a container: a scope belongs to the Fiber that began it, and two of them may each run the constructor of a shared service that suspends, though both get the same object. A Swoole coroutine is not a Fiber: build the shared services before sharing the container ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
 - There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 
 ## Errors
@@ -219,7 +220,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 36 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 39 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

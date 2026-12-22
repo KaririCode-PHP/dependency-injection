@@ -1,0 +1,20 @@
+{
+    "name": "kariricode/dependency-injection-benchmarks",
+    "description": "The containers that benchmarks/competition measures, pinned by its lock",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "illuminate/container": "^13.48",
+        "league/container": "^5.2",
+        "nette/di": "^3.2",
+        "php-di/php-di": "^7.1",
+        "pimple/pimple": "^3.6",
+        "symfony/config": "^8.2",
+        "symfony/dependency-injection": "^8.2"
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

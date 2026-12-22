@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\DependencyInjection\Tests\Integration;
+
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Exception\CircularDependencyException;
+use KaririCode\DependencyInjection\Exception\ScopeException;
+use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
+use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceA;
+use KaririCode\DependencyInjection\Tests\Fixture\ServiceB;
+use KaririCode\DependencyInjection\Tests\Fixture\SuspendingService;
+use KaririCode\DependencyInjection\Tests\Fixture\SuspendingServiceUser;
+use KaririCode\DependencyInjection\Tests\Support\Compile;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/** Fibers that share one container, runtime and compiled (ADR-013). */
+final class FiberTest extends TestCase
+{
+    /** @return iterable<string, array{bool}> */
+    public static function modes(): iterable
+    {
+        yield 'runtime' => [false];
+        yield 'compiled' => [true];
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function aServiceThatAnotherFiberIsBuildingIsNotACycle(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->bind(SuspendingServiceUser::class));
+
+        [$first, $second] = self::interleave(
+            static fn(): mixed => $container->get(SuspendingServiceUser::class),
+            static fn(): mixed => $container->get(SuspendingServiceUser::class),
+        );
+
+        self::assertInstanceOf(SuspendingServiceUser::class, $first);
+        self::assertInstanceOf(SuspendingServiceUser::class, $second);
+        self::assertNotSame($first, $second);
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function everyFiberGetsTheSharedServiceBuiltFirst(bool $compiled): void
+    {
+        $container = self::container($compiled, static function (Container $c): void {
+            $c->singleton(SuspendingService::class);
+            $c->bind(SuspendingServiceUser::class);
+        });
+
+        [$first, $second] = self::interleave(
+            static fn(): mixed => $container->get(SuspendingServiceUser::class),
+            static fn(): mixed => $container->get(SuspendingServiceUser::class),
+        );
+
+        self::assertInstanceOf(SuspendingServiceUser::class, $first);
+        self::assertInstanceOf(SuspendingServiceUser::class, $second);
+        self::assertSame($first->service, $second->service);
+        self::assertSame($first->service, $container->get(SuspendingService::class));
+    }
+
+    #[Test]
+    public function aCycleInsideAFiberIsStillACycle(): void
+    {
+        $container = new Container();
+        $other = new \Fiber(static fn(): mixed => $container->get(SuspendingService::class));
+        $other->start();
+        $cyclic = new \Fiber(static fn(): mixed => $container->get(ServiceA::class));
+
+        try {
+            $cyclic->start();
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame([ServiceA::class, ServiceB::class, ServiceA::class], $exception->chain);
+        }
+    }
+
+    #[Test]
+    public function aFailureIsReportedThoughAnotherFiberIsBuilding(): void
+    {
+        $events = new RecordingDispatcher();
+        $container = new Container($events);
+        $other = new \Fiber(static fn(): mixed => $container->get(SuspendingService::class));
+        $other->start();
+
+        try {
+            $container->get('missing');
+            self::fail('Nothing provides the id.');
+        } catch (\Psr\Container\NotFoundExceptionInterface) {
+            self::assertCount(1, $events->events);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    public function eachFiberHasTheScopeItBegan(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->scoped(RequestContext::class));
+        $serve = static function () use ($container): array {
+            $container->beginScope('request');
+            $first = $container->get(RequestContext::class);
+            \Fiber::suspend();
+            $second = $container->get(RequestContext::class);
+            $container->endScope('request');
+
+            return [$first, $second];
+        };
+
+        [$one, $two] = self::interleave($serve, $serve);
+
+        self::assertIsArray($one);
+        self::assertIsArray($two);
+        self::assertSame($one[0], $one[1]);
+        self::assertSame($two[0], $two[1]);
+        self::assertNotSame($one[0], $two[0]);
+        self::assertSame([], $container->scopes->activeScopes());
+    }
+
+    #[Test]
+    public function aScopeBegunOutsideAnyFiberIsSeenByAll(): void
+    {
+        $container = new Container();
+        $container->scoped(RequestContext::class);
+        $container->beginScope('request');
+        $context = $container->get(RequestContext::class);
+
+        [$first, $second] = self::interleave(
+            static fn(): mixed => $container->get(RequestContext::class),
+            static fn(): mixed => $container->get(RequestContext::class),
+        );
+
+        self::assertSame([$context, $context], [$first, $second]);
+    }
+
+    #[Test]
+    public function theScopeOfAFiberIsNotSeenByAnother(): void
+    {
+        $container = new Container();
+        $container->scoped(RequestContext::class);
+        $owner = new \Fiber(static function () use ($container): void {
+            $container->beginScope('request');
+            \Fiber::suspend();
+        });
+        $owner->start();
+
+        self::assertFalse($container->scopes->isActive('request'));
+        $this->expectException(ScopeException::class);
+        $this->expectExceptionCode(3120);
+
+        $container->get(RequestContext::class);
+    }
+
+    /** @param \Closure(Container): mixed $configure */
+    private static function container(bool $compiled, \Closure $configure): Container
+    {
+        if ($compiled) {
+            return Compile::container($configure);
+        }
+
+        $container = new Container();
+        $configure($container);
+
+        return $container;
+    }
+
+    /**
+     * Starts every task before any of them continues, the last one started
+     * finishing first.
+     *
+     * @param \Closure(): mixed ...$tasks
+     *
+     * @return list<mixed>
+     */
+    private static function interleave(\Closure ...$tasks): array
+    {
+        $fibers = array_map(static fn(\Closure $task): \Fiber => new \Fiber($task), array_values($tasks));
+
+        foreach ($fibers as $fiber) {
+            $fiber->start();
+        }
+
+        foreach (array_reverse($fibers) as $fiber) {
+            while (! $fiber->isTerminated()) {
+                $fiber->resume();
+            }
+        }
+
+        return array_map(static fn(\Fiber $fiber): mixed => $fiber->getReturn(), $fibers);
+    }
+}

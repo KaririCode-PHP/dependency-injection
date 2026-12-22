@@ -4,93 +4,122 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Core\Compiler;
 
-use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
+use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Core\Resolution\InstanceBuilder;
+use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
+use KaririCode\DependencyInjection\Exception\NotFoundException;
 
 /**
- * Narrow view of container internals for generated code: closures over
- * private container methods, so the container stays final and its public API
- * does not grow.
+ * What compiled code sees of the container, so that the container stays
+ * final and its public API does not grow.
+ *
+ * In a direct context compiled services build each other and keep shared
+ * ones in the container's own array. In an asking context every dependency
+ * goes through Container::get(), which has something to add to each one: an
+ * event, a decorator or a value registered at run time, or the rules for
+ * Fibers (ADR-013).
  *
  * Preconditions: built by Container only.
  *
- * Thread-safety: immutable; shares the container's caches.
+ * Thread-safety: shares the container's caches; the container uses the
+ * asking context inside a Fiber.
  *
- * Side effects: the closures cache singletons and scoped instances, build
- * services and apply decorators.
+ * Side effects: fills the container's caches, builds services and applies
+ * decorators.
  *
  * Example:
  *
- *     return $c->singleton('clock', static fn(): mixed => $c->decorate('clock', new \App\SystemClock()));
+ *     return $c->shared['report'] = new \App\Report($c->shared['clock'] ?? $this->service1($c));
  *
- * References: Spec V4.3.3 §6.1 (final concrete classes); ADR-002.
+ * References: Spec V4.3.3 §6.1 (final concrete classes); ADR-002, ADR-013.
  *
  * @internal Consumed by generated code only.
  *
  * @since 4.0.0
  */
-final readonly class ResolutionContext
+final class ResolutionContext
 {
+    /** @var array<string, mixed>|AskedServices */
+    public array|AskedServices $shared = [];
+
     /**
-     * @param \Closure(string): mixed                             $get
-     * @param \Closure(string): bool                              $has
-     * @param \Closure(string, \Closure(): mixed): mixed          $singleton
-     * @param \Closure(string, string, \Closure(): mixed): mixed  $scoped
-     * @param \Closure(string, mixed): mixed                      $decorate
-     * @param \Closure(class-string): object                      $lazy
-     * @param \Closure(class-string): object                      $autowire
+     * The container is held weakly: it owns this object, and a cycle between
+     * the two would keep a discarded container until PHP collects cycles.
+     *
+     * @param \WeakReference<Container> $container
      */
-    public function __construct(
-        private \Closure $get,
-        private \Closure $has,
-        private \Closure $singleton,
-        private \Closure $scoped,
-        private \Closure $decorate,
-        private \Closure $lazy,
-        private \Closure $autowire,
-        private DecoratorRegistry $decorators,
+    private function __construct(
+        private readonly \WeakReference $container,
+        private readonly ScopeRegistry $scopes,
+        private readonly InstanceBuilder $builder,
+        public readonly bool $direct,
     ) {}
+
+    /** @param array<string, mixed> $shared The container's own array, by reference. */
+    public static function direct(Container $container, InstanceBuilder $builder, array &$shared): self
+    {
+        $context = new self(container: \WeakReference::create($container), scopes: $container->scopes, builder: $builder, direct: true);
+        $context->shared = &$shared;
+
+        return $context;
+    }
+
+    /** @param array<string, mixed> $shared The container's own array, by reference. */
+    public static function asking(Container $container, InstanceBuilder $builder, array &$shared): self
+    {
+        $context = new self(container: \WeakReference::create($container), scopes: $container->scopes, builder: $builder, direct: false);
+        $context->shared = new AskedServices($context, $shared);
+
+        return $context;
+    }
 
     public function get(string $id): mixed
     {
-        return ($this->get)($id);
+        return $this->owner()->get($id);
     }
 
     public function has(string $id): bool
     {
-        return ($this->has)($id);
+        return $this->owner()->has($id);
     }
 
-    /** @param \Closure(): mixed $factory */
+    /**
+     * Called by classes that a release before 5.2 generated.
+     *
+     * @param \Closure(): mixed $factory
+     */
     public function singleton(string $id, \Closure $factory): mixed
     {
-        return ($this->singleton)($id, $factory);
+        $service = $factory();
+
+        return $this->shared instanceof AskedServices ? $this->shared->keep($id, $service) : $service;
     }
 
     /** @param \Closure(): mixed $factory */
     public function scoped(string $scope, string $id, \Closure $factory): mixed
     {
-        return ($this->scoped)($scope, $id, $factory);
+        return $this->scopes->remember(scope: $scope, id: $id, factory: $factory);
     }
 
-    /** Skips the container round-trip when $id has no decorators (hot path). */
     public function decorate(string $id, mixed $instance): mixed
     {
-        return $this->decorators->has($id) ? ($this->decorate)($id, $instance) : $instance;
+        return $this->builder->decorate(id: $id, instance: $instance, container: $this->owner());
     }
 
     /** @param class-string $class */
     public function lazy(string $class): object
     {
-        return ($this->lazy)($class);
+        return $this->builder->lazy($class, $this->owner());
     }
 
-    /**
-     * Reflection-based build, used when arguments cannot be compiled.
-     *
-     * @param class-string $class
-     */
+    /** @param class-string $class */
     public function autowire(string $class): object
     {
-        return ($this->autowire)($class);
+        return $this->builder->build($class, $this->owner());
+    }
+
+    private function owner(): Container
+    {
+        return $this->container->get() ?? throw NotFoundException::serviceNotFound(Container::class);
     }
 }

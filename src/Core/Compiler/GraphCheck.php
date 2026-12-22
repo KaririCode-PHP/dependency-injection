@@ -51,7 +51,8 @@ final class GraphCheck
         private readonly CompilationSource $source,
     ) {}
 
-    public function run(): void
+    /** @return list<class-string> The classes without a binding that the bound services need. */
+    public function run(): array
     {
         foreach ($this->source->bindings->all() as $binding) {
             $this->pending[] = [$binding->id, $binding->id];
@@ -62,6 +63,16 @@ final class GraphCheck
             [$id, $consumer] = $this->pending[$next];
             $this->walk($id, $consumer);
         }
+
+        $unbound = [];
+
+        foreach (array_map(\strval(...), array_keys($this->passed)) as $id) {
+            if (class_exists($id) && ! $this->source->bindings->has($id) && ! \in_array(needle: $id, haystack: $this->source->provided, strict: true)) {
+                $unbound[] = $id;
+            }
+        }
+
+        return $unbound;
     }
 
     private function walk(string $id, string $consumer): void

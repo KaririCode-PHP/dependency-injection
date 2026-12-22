@@ -10,6 +10,9 @@ parameters:
         - src
         - tests
         - benchmarks
+    excludePaths:
+        # The competing containers are installed apart, only to be measured.
+        - benchmarks/competition
     tmpDir: build/phpstan
     # kcode installs PHPUnit into .kcode/ for the tests (ADR-008).
     scanDirectories:

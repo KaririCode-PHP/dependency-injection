@@ -55,7 +55,7 @@ final readonly class Binding
         }
 
         $this->kind = $this->classify($id, $concrete);
-        $this->tags = array_values(array_unique($tags));
+        $this->tags = [] === $tags ? [] : array_values(array_unique($tags));
 
         if (Scope::Scoped === $scope && (null === $scopeName || '' === $scopeName)) {
             throw BindingException::scopeNameMissing($id);
