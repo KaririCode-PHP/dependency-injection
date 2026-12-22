@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\DependencyInjection\Tests\Integration;
 
 use KaririCode\ClassDiscovery\Contract\DiscoveryResult;
+use KaririCode\ClassDiscovery\Core\Result\DiscoveryResult as FoundClasses;
 use KaririCode\ClassDiscovery\Core\Scanner\AttributeScanner;
 use KaririCode\ClassDiscovery\Core\Scanner\DirectoryScanner;
 use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Exception\IncompleteDiscoveryException;
 use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\Clock;
 use KaririCode\DependencyInjection\Tests\Fixture\Discovery\LoggedClock;
@@ -50,16 +52,36 @@ final class ClassDiscoveryTest extends TestCase
     public function theCompiledContainerResolvesTheSameGraph(): void
     {
         $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, self::SOURCES);
-        $container = Compile::container(static fn(Container $c) => new ClassDiscoveryBridge($c)->registerFromMetadata($found->getClasses()));
+        $container = Compile::container(static fn(Container $c) => new ClassDiscoveryBridge($c)->registerFromDiscovery($found));
 
         self::assertSame([], $container->missingRuntimeBindings());
+        self::assertGraph($container);
+    }
+
+    #[Test]
+    public function aScanThatFailedOnAFileIsRefusedAndMayBeTakenAsItIs(): void
+    {
+        $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, self::SOURCES);
+        $incomplete = $found->merge(new FoundClasses(errors: ['/src/Broken.php' => 'cannot be read']));
+        $container = new Container();
+        $bridge = new ClassDiscoveryBridge($container);
+
+        try {
+            $bridge->registerFromDiscovery($incomplete);
+            self::fail('A service may be missing.');
+        } catch (IncompleteDiscoveryException $exception) {
+            self::assertSame(['/src/Broken.php'], $exception->failed);
+            self::assertSame([], $container->bindings->all());
+        }
+
+        $bridge->registerFromMetadata($incomplete->getClasses());
         self::assertGraph($container);
     }
 
     private static function containerOf(DiscoveryResult $found): Container
     {
         $container = new Container();
-        new ClassDiscoveryBridge($container)->registerFromMetadata($found->getClasses());
+        new ClassDiscoveryBridge($container)->registerFromDiscovery($found);
 
         return $container;
     }

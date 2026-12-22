@@ -78,7 +78,7 @@ optional parent is not installed from being loaded.
 
 - **A metadata contract in kariricode/contract.** Not now: the bridge reads
   one property, and 3163 refuses what does not have it. The contract would
-  need releases of three packages, in order.
+  need releases of three packages, in order. (See the addendum.)
 - **Building the bindings from `ClassMetadata::$attributes`.** Rejected: the
   arguments and the repetitions are missing.
 - **Skipping metadata whose `attributes` has no DI name, inside the bridge.**
@@ -86,6 +86,18 @@ optional parent is not installed from being loaded.
 - **Merging class-discovery's `DependencyGraph` into the compiler.**
   Rejected: it follows declared types and does not know bindings, aliases,
   `#[Inject]` or contextual bindings.
+
+## Addendum (2026-12-22): a typed entry
+
+`registerFromDiscovery(DiscoveryResult $found)` takes the public contract of
+kariricode/class-discovery, so the boundary has a type without a release of
+another package. It also reads what `getClasses()` leaves out: a scan with
+errors may have missed a service and is refused with
+`IncompleteDiscoveryException` (3164). `registerFromMetadata()` stays for
+other scanners and for a caller that accepts a partial result.
+
+The structural graph of class-discovery stays out of the container, as
+decided above; ADR-012 checks the graph that the container will build.
 
 ## References
 

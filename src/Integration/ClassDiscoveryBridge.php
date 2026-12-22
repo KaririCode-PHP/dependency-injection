@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\DependencyInjection\Integration;
 
+use KaririCode\ClassDiscovery\Contract\DiscoveryResult;
 use KaririCode\DependencyInjection\Attribute\Decorator;
 use KaririCode\DependencyInjection\Attribute\Lazy;
 use KaririCode\DependencyInjection\Attribute\Scoped;
@@ -17,12 +18,15 @@ use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\AttributeException;
 use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\IncompleteDiscoveryException;
 use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
 
 /**
- * Registers services declared with DI attributes, from class names or from
- * kariricode/class-discovery metadata (duck-typed: a public string `name` or
- * `className` property), so the discovery package stays optional.
+ * Registers services declared with DI attributes: from the result of a
+ * kariricode/class-discovery scan, from class names, or from the metadata of
+ * any other scanner (a public string `name` or `className` property). The
+ * discovery package stays optional: PHP loads the type of its result only
+ * when registerFromDiscovery() is called.
  *
  * Preconditions: every entry names a type (3163) that exists (3161). A type
  * without DI attributes registers nothing, so the result of a whole scan,
@@ -40,7 +44,7 @@ use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
  * Example:
  *
  *     $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, ['src/']);
- *     new ClassDiscoveryBridge($container)->registerFromMetadata($found->getClasses());
+ *     new ClassDiscoveryBridge($container)->registerFromDiscovery($found);
  *
  * References: Spec V4.3.3 §29 (optional ecosystem integration); ADR-011.
  *
@@ -63,6 +67,27 @@ final readonly class ClassDiscoveryBridge
     public function __construct(
         private Container $container,
     ) {}
+
+    /**
+     * Registers what a scan of kariricode/class-discovery found. A scan that
+     * failed on a file may have missed a service, so it is refused; to accept
+     * it as it is, give its getClasses() to registerFromMetadata().
+     *
+     * @since 5.2.0
+     *
+     * @throws IncompleteDiscoveryException when the scan has errors
+     * @throws AttributeException|BindingException when a class is refused; the container is unchanged
+     */
+    public function registerFromDiscovery(DiscoveryResult $found): void
+    {
+        $failed = array_keys($found->getErrors());
+
+        if ([] !== $failed) {
+            throw IncompleteDiscoveryException::failedOn($failed);
+        }
+
+        $this->registerFromClassNames(array_keys($found->getClasses()));
+    }
 
     /**
      * @param iterable<string|object> $classes Class names or discovery metadata objects.
