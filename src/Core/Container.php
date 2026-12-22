@@ -77,8 +77,12 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  */
 final class Container implements BindableContainer, ContainerInterface
 {
-    /** The ids under which the container gives itself. */
-    private const array SELF = [self::class => true, ContainerInterface::class => true, BindableContainer::class => true];
+    /**
+     * The ids under which the container gives itself.
+     *
+     * @internal
+     */
+    public const array SELF = [self::class => true, ContainerInterface::class => true, BindableContainer::class => true];
 
     public readonly BindingRegistry $bindings;
 

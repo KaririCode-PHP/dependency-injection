@@ -13,7 +13,14 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 - A constructor inherited from a class that promotes a parameter counts as code
   that runs when the subclass gives that property a `set` hook.
 
-Compile again to get the correction: it is in the generated code.
+### Changed
+
+- **A constructor that takes the container and asks it for services no longer
+  has the call stack read at each question** (ADR-013, #21). A request to a shop
+  whose pipeline asks for its five middlewares takes 15% fewer instructions than
+  in 5.3.1.
+
+Compile again to get both: they are in the generated code.
 
 ## [5.3.1] — 2026-12-22
 

@@ -52,7 +52,7 @@ final class InPlaceTest extends TestCase
 
         // In place and in a method of its own; the other graph calls it.
         self::assertSame(2, substr_count($code, 'new \\' . After::class . '('));
-        self::assertSame(2, substr_count($code, 'new \\' . Hooked::class . '('));
+        self::assertSame(2, substr_count($code, '->construct(\\' . Hooked::class . '::class'));
         self::assertSame(1, substr_count($code, 'new \\' . Graph::class . '('));
         self::assertStringContainsString('$s[' . var_export(After::class, true) . '] ?? $this->service', $code);
     }
@@ -74,8 +74,8 @@ final class InPlaceTest extends TestCase
         // The code of each service, in the order of the ids.
         [, $smaller, $larger] = explode('private function service', $code);
 
-        self::assertSame([0, 0], [substr_count($smaller, 'new \\' . After::class), substr_count($smaller, 'new \\' . Hooked::class)]);
-        self::assertSame([1, 1], [substr_count($larger, 'new \\' . After::class), substr_count($larger, 'new \\' . Hooked::class)]);
+        self::assertSame([0, 0], [substr_count($smaller, 'new \\' . After::class), substr_count($smaller, '->construct(\\' . Hooked::class)]);
+        self::assertSame([1, 1], [substr_count($larger, 'new \\' . After::class), substr_count($larger, '->construct(\\' . Hooked::class)]);
     }
 
     #[Test]
@@ -98,7 +98,7 @@ final class InPlaceTest extends TestCase
                         $s['Before'] ??= new \Before(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
-                        $s['Hooked'] ??= (null !== ($t = new \Hooked($s['Container'] ?? $c->get('Container', "\x01", self::NEEDS), $s['Hook'] ?? $c->get('Hook', "\x01", self::NEEDS))) && $c->direct ? $t : $c->finish('Hooked', $t)),
+                        $s['Hooked'] ??= (null !== ($t = $c->construct(\Hooked::class, [$s['Container'] ?? $c->get('Container', "\x01", self::NEEDS), $s['Hook'] ?? $c->get('Hook', "\x01", self::NEEDS)], "\x01", self::NEEDS)) && $c->direct ? $t : $c->finish('Hooked', $t)),
                         $s['After'] ??= new \After(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
@@ -124,7 +124,7 @@ final class InPlaceTest extends TestCase
         });
 
         self::assertStringContainsString('($c->direct ? new \\' . Before::class . "(\n                new \\" . FileLogger::class . '(),', $code);
-        self::assertStringContainsString('($c->direct ? (null !== ($t = new \\' . Hooked::class, $code);
+        self::assertStringContainsString('($c->direct ? (null !== ($t = $c->construct(\\' . Hooked::class, $code);
     }
 
     #[Test]

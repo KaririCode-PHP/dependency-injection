@@ -203,6 +203,29 @@ final class ResolutionContext
         );
     }
 
+    /**
+     * Runs the constructor of a service that takes the container. Its bit says who asks, as when it asks for a factory.
+     *
+     * @param class-string          $class
+     * @param list<mixed>           $arguments
+     * @param array<string, string> $needs     As in get().
+     */
+    public function construct(string $class, array $arguments, string $asker, array $needs): object
+    {
+        $askers = $this->askers;
+        $before = $this->needs;
+        $this->askers |= $asker;
+        $this->needs = $needs;
+
+        try {
+            /** @psalm-suppress MixedMethodCall As in InstanceBuilder::build() (E-077) */
+            return new $class(...$arguments);
+        } finally {
+            $this->askers = $askers;
+            $this->needs = $before;
+        }
+    }
+
     /** Whether building $id could ask for a service that is under construction: when in doubt, it could. */
     public function mayNeed(string $id): bool
     {

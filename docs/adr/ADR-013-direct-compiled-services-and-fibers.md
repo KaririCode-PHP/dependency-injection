@@ -216,6 +216,31 @@ So the question costs about 130 instructions for each service whose constructor
 runs other code. `CompiledEquivalenceTest` draws the case now, and outside the
 suite 40,000 graphs in four modes gave no difference; 5.3.1 gives 19 in 6,000.
 
+### A constructor that takes the container says that it asks
+
+In V5.3.1 the generated code tells who asks when a factory does, and the call
+stack tells it when a constructor does (decision 3). Reading the stack took
+36,000 instructions or more for each question (issue #21). A constructor that
+takes the container already has a bit, because the container is given to it at
+run time. `ResolutionContext::construct()` now runs it with that bit, as
+`get()` does for a factory, so one operation tells whether a cycle is possible.
+
+It holds because a service above the one that asks either needs it, and then
+has its bit, or asked for something itself, and then its own bit is there. The
+arguments are built before the bit counts: a constructor among them that
+reaches the container in some other way has none, and for it the stack is read
+as before.
+
+| Instructions of one request | 5.3.0 | 5.3.1 | This change |
+|---|---:|---:|---:|
+| `benchmarks/competition`, 5 constructors that ask | 218,006 | 334,368 | 236,310 |
+| The same, 20 constructors | 252,890 | 827,127 | 313,053 |
+| A shop served by PHP-FPM, whose pipeline asks for five middlewares | 1,941,517 | 2,374,534 | 2,010,354 |
+
+5.3.0 has the lower count because it builds a service twice when such a
+constructor closes a cycle. PHP 8.5 gives the same within 0.4%. The shop is the
+one of `benchmarks/application`.
+
 ## Alternatives Considered
 
 - **Writing a service with one consumer in place**, as Symfony does.

@@ -7,6 +7,7 @@ namespace KaririCode\DependencyInjection\Core\Compiler;
 use KaririCode\DependencyInjection\Core\Binding\Binding;
 use KaririCode\DependencyInjection\Core\Binding\ConcreteKind;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
+use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
 use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
 use KaririCode\DependencyInjection\Exception\CompilationException;
@@ -85,6 +86,9 @@ final class ServiceCode
 
     /** Whether other code may have run since the service being written was begun. */
     private bool $ran = false;
+
+    /** Whether the arguments last written hold the container. */
+    private bool $givesContainer = false;
 
     /**
      * @param array<string, Binding>      $bindings The compiled services by id.
@@ -296,7 +300,7 @@ final class ServiceCode
                 return null;
             }
 
-            $service = $this->construction("\\{$decorator['class']}", $arguments);
+            $service = $this->construction(class: "\\{$decorator['class']}", arguments: $arguments, asks: $this->givesContainer && $this->runsCode($decorator['class']));
         }
 
         return $service;
@@ -323,12 +327,13 @@ final class ServiceCode
         }
 
         $arguments = $this->arguments($concrete);
+        $asks = $this->givesContainer;
 
         if (null === $arguments || $this->runsCode($concrete)) {
             $this->otherCodeRuns();
         }
 
-        return null === $arguments ? "\$c->autowire({$class}::class{$this->asker()})" : $this->construction($class, $arguments);
+        return null === $arguments ? "\$c->autowire({$class}::class{$this->asker()})" : $this->construction(class: $class, arguments: $arguments, asks: $asks && $this->runsCode($concrete));
     }
 
     private function otherCodeRuns(): void
@@ -347,18 +352,18 @@ final class ServiceCode
      * What an argument writes in place has its own lines, so that a line tells what was being built.
      *
      * @param list<string> $arguments
+     * @param bool         $asks      Whether the constructor may ask the container it is given.
      */
-    private function construction(string $class, array $arguments): string
+    private function construction(string $class, array $arguments, bool $asks): string
     {
         $code = implode(', ', $arguments);
 
-        if (! str_contains($code, self::MARK)) {
-            return "new {$class}({$code})";
+        if (str_contains($code, self::MARK)) {
+            $margin = "\n" . str_repeat('    ', 2 + $this->level);
+            $code = "{$margin}    " . implode(",{$margin}    ", $arguments) . ",{$margin}";
         }
 
-        $margin = "\n" . str_repeat('    ', 2 + $this->level);
-
-        return "new {$class}({$margin}    " . implode(",{$margin}    ", $arguments) . ",{$margin})";
+        return $asks ? "\$c->construct({$class}::class, [{$code}]{$this->asker()})" : "new {$class}({$code})";
     }
 
     /**
@@ -492,6 +497,8 @@ final class ServiceCode
         foreach ($arguments as $argument) {
             $code[] = \is_string($argument) ? $argument : $this->service($argument[0], $argument[1]);
         }
+
+        $this->givesContainer = array_any($arguments, static fn(string|array $argument): bool => \is_array($argument) && isset(Container::SELF[$argument[0]]));
 
         return $code;
     }
