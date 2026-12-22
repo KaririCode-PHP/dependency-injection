@@ -1,6 +1,6 @@
 # ADR-011: Discovered Services Are Checked as One Batch
 
-**Status:** Proposed
+**Status:** Accepted — V5.2.0
 **Date:** 2026-12-21
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
