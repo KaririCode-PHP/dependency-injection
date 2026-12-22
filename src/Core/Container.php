@@ -662,7 +662,9 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function decorated(string $id, mixed $instance): mixed
     {
-        return null === $this->builder?->decorators ? $instance : $this->builder->decorate(id: $id, instance: $instance, container: $this);
+        return null === $this->builder || null === $this->builder->decorators
+            ? $instance
+            : $this->builder->decorate(id: $id, instance: $instance, container: $this);
     }
 
     private function builder(): InstanceBuilder
