@@ -22,7 +22,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   building is not a cycle, the first shared service built is the one every
   Fiber gets, and each Fiber has the scopes it began.
 - `benchmarks/competition`: the same graph in Symfony, PHP-DI, Nette,
-  Laravel, League and Pimple.
+  Laravel, League and Pimple. The `compiled-container` lane of
+  `kcode perf:cachegrind` keeps what the compiled container gained.
 - ADR-011, ADR-012, ADR-013.
 
 ### Changed

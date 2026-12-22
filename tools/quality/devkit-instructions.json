@@ -2,12 +2,20 @@
     "schema_version": "1.0",
     "php_version": "8.4.28",
     "lanes": {
+        "compiled-container/jit": {
+            "instructions": 4215084,
+            "ratio": null
+        },
+        "compiled-container/opcache": {
+            "instructions": 1680419,
+            "ratio": null
+        },
         "dependency-injection/jit": {
-            "instructions": 18723158,
+            "instructions": 18723447,
             "ratio": null
         },
         "dependency-injection/opcache": {
-            "instructions": 30518917,
+            "instructions": 30296274,
             "ratio": null
         }
     }

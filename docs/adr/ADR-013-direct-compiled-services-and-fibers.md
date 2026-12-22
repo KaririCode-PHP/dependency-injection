@@ -57,6 +57,9 @@ samples on a 2-core VM. Instructions are counted by Valgrind.
 | Chain of ten new objects | 3.1 µs | 0.77 µs | −73% |
 | 60 shared services, not compiled | 369.9 µs | 201.8 µs | −22% |
 
+The lane `compiled-container` of `kcode perf:cachegrind` counts ten of the
+first operation and fails when they grow more than 1%.
+
 The last row comes from reflecting each class once when it is bound to
 itself and from asking for the declaring class only where `self` or `parent`
 needs it.
