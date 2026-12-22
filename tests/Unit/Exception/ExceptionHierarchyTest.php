@@ -18,6 +18,7 @@ use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
 use KaririCode\DependencyInjection\Exception\DiCode;
+use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
 use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
@@ -44,6 +45,7 @@ final class ExceptionHierarchyTest extends TestCase
         CompilationException::class => Configuration::class,
         AttributeException::class => Configuration::class,
         UnnamedMetadataException::class => Configuration::class,
+        IncompleteGraphException::class => Configuration::class,
     ];
 
     #[Test]

@@ -200,6 +200,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | `BindingException` | 3100–3107 | `Configuration` | invalid, duplicate or missing registration; write after `freeze()` |
 | `CompilationException` | 3130–3133 | `Configuration` | the graph cannot be compiled or written |
 | `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
+| `IncompleteGraphException` | 3134 | `Configuration` | a graph to compile that nothing completes |
 | `UnnamedMetadataException` | 3163 | `Configuration` | a discovery entry that names no class |
 
 ## Conformance

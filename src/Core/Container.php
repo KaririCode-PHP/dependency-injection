@@ -394,7 +394,12 @@ final class Container implements BindableContainer, ContainerInterface
         $this->contextual->freeze();
         $this->decorators->freeze();
 
-        return new CompilationSource(bindings: $this->bindings, contextual: $this->contextual, decorators: $this->decorators);
+        return new CompilationSource(
+            bindings: $this->bindings,
+            contextual: $this->contextual,
+            decorators: $this->decorators,
+            provided: array_map(\strval(...), array_keys($this->instances + $this->deferred)),
+        );
     }
 
     /**

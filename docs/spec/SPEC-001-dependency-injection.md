@@ -120,10 +120,12 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ## 5. Compiled Definitions
 
+The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3150, and a dependency that nothing provides raises 3134. `CompilationSource::$provided` holds the ids the running container gets outside the bindings: itself, `instance()` values and the ids of deferred providers.
+
 | Binding | Generated code |
 |---|---|
 | Class, arguments known at build time | `new \Class($c->get('Dep'), \Class::CONST, \Enum::Case, ['k' => 1])` |
-| Class with a closure contextual binding, an object default or an unresolvable required parameter | `$c->autowire(\Class::class)` |
+| Class with a closure contextual binding or an object default | `$c->autowire(\Class::class)` |
 | Class, lazy | `$c->lazy(\Class::class)` |
 | Alias | `$c->get('target')` |
 | Singleton / Scoped | wrapped in `$c->singleton(…)` / `$c->scoped(…)` |
@@ -166,11 +168,12 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 | 3160 | `ConflictingLifecycle` | `AttributeException::conflictingLifecycle` | Configuration |
 | 3161 | `AttributedClassNotFound` | `AttributeException::classNotFound` | Configuration |
 | 3162 | `MissingLifecycle` | `AttributeException::missingLifecycle` | Configuration |
+| 3134 | `IncompleteGraph` | `IncompleteGraphException::missingService`, `missingArgument` | Configuration |
 | 3163 | `UnnamedMetadata` | `UnnamedMetadataException::ofType` | Configuration |
 
 The seven named constructors of 5.0.0 that take a text — `BindingException::invalidConcrete`, `invalidScope`, `invalidDecorator` and `notBound`, `CompilationException::writeFailed`, `unresolvableService` and `invalidGeneratedCode` — are deprecated and go in 6.0.0, which gives each failure its own class (ADR-010).
 
-3108–3109, 3116–3119, 3122–3129, 3134–3149, 3151–3159 and 3164–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
+3108–3109, 3116–3119, 3122–3129, 3135–3149, 3151–3159 and 3164–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
 
 ---
 
@@ -282,17 +285,17 @@ Compilation pays off for transient graphs; cached singletons cost the same in bo
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 4 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `ResolutionContext` |
+| Core/Compiler/ | 5 | `CompilationSource`, `CompiledDefinitions`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
-| Exception/ | 10 | `DependencyInjectionException` (interface), `DiCode` and eight exceptions |
+| Exception/ | 11 | `DependencyInjectionException` (interface), `DiCode` and nine exceptions |
 | Integration/ | 1 | `ClassDiscoveryBridge` |
 | Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 2 | `AutoWiringResolver`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **38** | 4 191 lines |
-| tests | 81 | 28 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **40** | 4 450 lines |
+| tests | 83 | 29 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 
