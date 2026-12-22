@@ -11,6 +11,7 @@ use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
 use KaririCode\DependencyInjection\Provider\DeferredProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
@@ -38,6 +39,7 @@ use KaririCode\DependencyInjection\Tests\Support\Resolve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -415,6 +417,78 @@ final class ChangeDuringResolutionTest extends TestCase
         self::assertSame(1, $times);
     }
 
+    /**
+     * What waits for a factory is under construction for the factories below it too.
+     *
+     * @param \Closure(Container): void $inner Binds 'inner', which asks for something at run time as well.
+     */
+    #[Test]
+    #[DataProvider('innerAskers')]
+    public function aCycleThroughTwoFactoriesIsRefusedWhereItCloses(bool $compiled, \Closure $inner): void
+    {
+        $times = 0;
+        $given = static fn(Container $c): mixed => $c->get('inner');
+        $atRunTime = static function (Container $c) use (&$times): void {
+            $again = static function (ContainerInterface $c) use (&$times): After {
+                if (0 === $times++) {
+                    $c->get('middle');
+                }
+
+                return new After(new FileLogger());
+            };
+            $c->singleton('given within', $again);
+            $c->when(LateGraph::class)->needs(After::class)->give($again);
+        };
+        $container = self::given($compiled, $given, static function (Container $c) use ($inner, $atRunTime): void {
+            $inner($c);
+            $atRunTime($c);
+        });
+
+        if ($compiled) {
+            $atRunTime($container);
+        }
+
+        try {
+            $container->get('first');
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame(['first', 'middle', 'given', 'inner'], \array_slice(array: $exception->chain, offset: 0, length: 4));
+            self::assertSame('middle', $exception->chain[\count($exception->chain) - 1]);
+        }
+
+        self::assertSame(1, $times);
+    }
+
+    /** @return iterable<string, array{bool, \Closure(Container): void}> */
+    public static function innerAskers(): iterable
+    {
+        foreach (self::modes() as $mode => [$compiled]) {
+            yield "{$mode}, one that needs a factory" => [$compiled, static fn(Container $c) => $c->singleton('inner', 'given within')];
+            yield "{$mode}, one with a dependency that a closure chooses" => [$compiled, static fn(Container $c) => $c->singleton('inner', LateGraph::class)];
+        }
+    }
+
+    /** A constructor that survives a refusal is still under construction. */
+    #[Test]
+    #[DataProvider('modes')]
+    public function aConstructorThatGoesOnIsRefusedAgain(bool $compiled): void
+    {
+        $refused = [];
+        $container = self::container($compiled, static function (Container $c) use (&$refused): void {
+            foreach ([Graph::class, 'middle', Hooked::class, 'first'] as $id) {
+                try {
+                    $c->get($id);
+                } catch (DependencyInjectionException $exception) {
+                    $refused[] = [$id, $exception->getCode()];
+                }
+            }
+        }, self::configureThree(...));
+
+        $container->get('first');
+
+        self::assertSame([[Graph::class, 3150], ['middle', 3150], [Hooked::class, 3150], ['first', 3150]], $refused);
+    }
+
     /** What cannot need a service under construction is built as directly as the first one: the call stack shows it. */
     #[Test]
     public function whatIsAskedForFromWithinIsBuiltWithoutTheContainer(): void
@@ -531,12 +605,14 @@ final class ChangeDuringResolutionTest extends TestCase
     /**
      * Two compiled services, 'first' and 'middle', above one that a factory gives at run time.
      *
-     * @param \Closure(Container): mixed $factory
+     * @param \Closure(Container): mixed      $factory
+     * @param (\Closure(Container): void)|null $more
      */
-    private static function given(bool $compiled, \Closure $factory): Container
+    private static function given(bool $compiled, \Closure $factory, ?\Closure $more = null): Container
     {
-        $container = self::container($compiled, static fn() => null, static function (Container $c) use ($factory): void {
+        $container = self::container($compiled, static fn() => null, static function (Container $c) use ($factory, $more): void {
             self::configure($c);
+            null === $more || $more($c);
             $c->singleton('first', 'middle');
             $c->singleton('middle', 'given');
             $c->singleton('other', 'middle');

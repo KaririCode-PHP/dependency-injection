@@ -186,17 +186,11 @@ final class ResolutionContext
      */
     public function autowire(string $class, string $asker = '', array $needs = []): object
     {
-        $askers = $this->askers;
-        $before = $this->needs;
-        $this->askers |= $asker;
-        $this->needs = '' === $asker ? null : $needs;
-
-        try {
-            return $this->builder()->build($class, $this->owner());
-        } finally {
-            $this->askers = $askers;
-            $this->needs = $before;
-        }
+        return $this->under(
+            askers: $asker,
+            needs: '' === $asker ? null : $needs,
+            build: fn(): object => $this->builder()->build($class, $this->owner()),
+        );
     }
 
     /** Whether building $id could ask for a service that is under construction: when in doubt, it could. */
@@ -208,20 +202,22 @@ final class ResolutionContext
     /**
      * @template T
      *
-     * @param string       $askers The bits of what is under construction.
-     * @param \Closure(): T $build
+     * @param string                     $askers The bits of what is under construction.
+     * @param array<string, string>|null $needs  As in mayNeed(): null when the constructor of a compiled service may be asking.
+     * @param \Closure(): T              $build
      *
      * @return T
      */
-    public function under(string $askers, \Closure $build): mixed
+    public function under(string $askers, ?array $needs, \Closure $build): mixed
     {
-        $before = $this->askers;
+        [$askersBefore, $needsBefore] = [$this->askers, $this->needs];
         $this->askers |= $askers;
+        $this->needs = $needs;
 
         try {
             return $build();
         } finally {
-            $this->askers = $before;
+            [$this->askers, $this->needs] = [$askersBefore, $needsBefore];
         }
     }
 

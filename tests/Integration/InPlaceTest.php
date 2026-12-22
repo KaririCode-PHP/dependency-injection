@@ -24,6 +24,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Before;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hook;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hooked;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedDecorator;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\LateGraph;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
@@ -204,6 +205,32 @@ final class InPlaceTest extends TestCase
         self::assertInstanceOf(CachingLogger::class, Resolve::typed($container, After::class)->logger);
     }
 
+    /** On one line stand an alias, the service it stands for and the call that decorates the alias. */
+    #[DataProvider('modes')]
+    #[Test]
+    public function aDecoratorMayAskForWhatItDecorates(bool $compiled): void
+    {
+        $times = 0;
+        $hook = static function (Container $c) use (&$times): void {
+            match (++$times) {
+                1 => $c->decorate(LoggerInterface::class, HookedDecorator::class),
+                2 => $c->get('logger'),
+                default => null,
+            };
+        };
+        $configure = static function (Container $c) use ($hook): void {
+            $c->instance(Hook::class, new Hook($hook));
+            $c->bind('logger', HookedLogger::class);
+            $c->bind(LoggerInterface::class, 'logger');
+            $c->singleton(After::class);
+        };
+        $container = $compiled ? Compile::container($configure) : new Container();
+        $configure($container);
+
+        self::assertInstanceOf(HookedDecorator::class, Resolve::typed($container, After::class)->logger);
+        self::assertSame(3, $times);
+    }
+
     /** The only sign of the direct path is the call stack: it is there for its speed. */
     #[Test]
     public function compiledServicesAreBuiltWithoutTheContainer(): void
@@ -376,6 +403,26 @@ final class InPlaceTest extends TestCase
 
         $this->expectException(CircularDependencyException::class);
         $this->expectExceptionMessage(implode(' → ', [LateGraph::class, Hooked::class, Hooked::class]));
+
+        $container->get(LateGraph::class);
+    }
+
+    #[DataProvider('releases')]
+    #[Test]
+    public function aClassThatAnEarlierReleaseGeneratedRefusesACycleThroughAFactory(string $release): void
+    {
+        $times = 0;
+        $container = Container::fromCompiled($this->loaded((string) file_get_contents(\dirname(__DIR__) . "/Fixture/services-of-{$release}.php.txt")));
+        $container->singleton(Hook::class, static function (Container $c) use (&$times): Hook {
+            if (0 === $times++) {
+                $c->get(Hooked::class);
+            }
+
+            return new Hook(static fn() => null);
+        });
+
+        $this->expectException(CircularDependencyException::class);
+        $this->expectExceptionMessage(implode(' → ', [LateGraph::class, Hooked::class, Hook::class, Hooked::class]));
 
         $container->get(LateGraph::class);
     }

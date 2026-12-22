@@ -226,7 +226,10 @@ final class RandomGraph
         $above = $actor['index'] === $target['index'] || isset($target['below'][$actor['index']]);
         $give = fn(Container $c) => $c->instance($id, $this->other($target));
 
-        $this->acts[$actor['class']] = match ($this->between(0, 6)) {
+        // A decorator acts as well.
+        $class = $actor['contract'] && $this->oneIn(4) ? "{$this->namespace}\\D{$actor['index']}" : $actor['class'];
+
+        $this->acts[$class] = match ($this->between(0, 6)) {
             0, 1 => ["gives {$id}", $give, ! $this->oneIn(4)],
             2 => \in_array($target['scope'], ['unbound', 'lazy', 'given'], true)
                 ? ["gives {$id}", $give, true]

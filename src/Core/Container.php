@@ -506,7 +506,7 @@ final class Container implements BindableContainer, ContainerInterface
         $askers = $direct instanceof ResolutionContext ? $stack->apart($id, $building) : null;
 
         if (null !== $direct && null !== $askers) {
-            return $direct->under($askers, fn(): mixed => $this->resolve($id));
+            return $direct->under(askers: $askers, needs: null, build: fn(): mixed => $this->resolve($id));
         }
 
         $marks = array_diff_key(array_fill_keys($building, true), $this->resolving);

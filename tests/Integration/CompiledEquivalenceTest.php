@@ -20,10 +20,15 @@ use PHPUnit\Framework\TestCase;
  */
 final class CompiledEquivalenceTest extends TestCase
 {
-    /** @return iterable<string, array{int}> */
+    /**
+     * The last four tell of what few graphs have: factories below factories,
+     * and marks below marks.
+     *
+     * @return iterable<string, array{int}>
+     */
     public static function seeds(): iterable
     {
-        for ($seed = 1; $seed <= 120; $seed++) {
+        foreach ([...range(1, 120), 447, 500, 558, 617] as $seed) {
             yield "seed {$seed}" => [$seed];
         }
     }
