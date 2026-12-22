@@ -4,6 +4,34 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `ClassDiscoveryBridge::ATTRIBUTES`: the class attributes the bridge reads,
+  for class-discovery's `scanForAttributes()`. Only the classes that declare
+  a service are then loaded (ADR-011).
+- `UnnamedMetadataException` (3163, `DiCode::UnnamedMetadata`) and
+  `BindingException::decoratorListedTwice()` (3106).
+- `tests/Integration/ClassDiscoveryTest.php`: discovery, bridge, container
+  and compiled container with the released `kariricode/class-discovery`,
+  now in `require-dev`.
+- ADR-011.
+
+### Changed
+
+- `ClassDiscoveryBridge::registerFromMetadata()` refuses an entry without a
+  class name (3163), which it used to skip.
+
+### Fixed
+
+- `ClassDiscoveryBridge` registers a whole batch or nothing. A refused class
+  used to leave the ones before it registered.
+- The result of a directory scan is a valid batch: an interface or a trait
+  without DI attributes registers nothing, where it raised 3161.
+- A decorator class listed twice in a batch is refused, where it wrapped the
+  service twice.
+- A lifecycle attribute with an id on an interface or a trait is refused
+  (3101) at registration, where it failed on `get()`.
+
 ## [5.1.0] — 2026-12-17
 
 Declares KaririCode Specification 4.8.1. Nothing in the public API is

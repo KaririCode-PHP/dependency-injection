@@ -27,6 +27,9 @@
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0"
     },
+    "require-dev": {
+        "kariricode/class-discovery": "^3.2"
+    },
     "provide": {
         "psr/container-implementation": "1.0|2.0"
     },

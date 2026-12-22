@@ -11,6 +11,7 @@ use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
+use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,7 @@ final class FailureDataTest extends TestCase
             'decoratorNotFound' => [static fn(): \Throwable => BindingException::decoratorNotFound('LoggingCache'), 3106, '[DI_3106] Invalid decorator \'LoggingCache\': class does not exist.', ['decorator' => 'LoggingCache']],
             'decoratorNotInstantiable' => [static fn(): \Throwable => BindingException::decoratorNotInstantiable('LoggingCache'), 3106, '[DI_3106] Invalid decorator \'LoggingCache\': class is not instantiable.', ['decorator' => 'LoggingCache']],
             'decoratorWithoutInner' => [static fn(): \Throwable => BindingException::decoratorWithoutInner('LoggingCache'), 3106, '[DI_3106] Invalid decorator \'LoggingCache\': the first constructor parameter must receive the decorated instance.', ['decorator' => 'LoggingCache']],
+            'decoratorListedTwice' => [static fn(): \Throwable => BindingException::decoratorListedTwice('LoggingCache', 'cache'), 3106, '[DI_3106] Invalid decorator \'LoggingCache\': the batch lists it twice, which would wrap \'cache\' in it twice.', ['serviceId' => 'cache', 'decorator' => 'LoggingCache']],
             'tagWithoutBinding' => [static fn(): \Throwable => BindingException::tagWithoutBinding('cache'), 3107, '[DI_3107] Cannot tag \'cache\': no binding is registered for it.', ['serviceId' => 'cache', 'operation' => 'tag']],
             'parentNotADirectory' => [static fn(): \Throwable => CompilationException::parentNotADirectory('/build/c.php'), 3130, '[DI_3130] Cannot write compiled definitions to \'/build/c.php\': parent path exists and is not a directory.', ['path' => '/build/c.php']],
             'directoryNotCreated' => [static fn(): \Throwable => CompilationException::directoryNotCreated('/build/c.php'), 3130, '[DI_3130] Cannot write compiled definitions to \'/build/c.php\': cannot create directory.', ['path' => '/build/c.php']],
@@ -51,6 +53,7 @@ final class FailureDataTest extends TestCase
             'conflictingLifecycle' => [static fn(): \Throwable => AttributeException::conflictingLifecycle('Cache', ['Singleton', 'Scoped']), 3160, '[DI_3160] \'Cache\' declares conflicting lifecycle attributes: Singleton, Scoped.', ['class' => 'Cache', 'attributes' => ['Singleton', 'Scoped']]],
             'classNotFound' => [static fn(): \Throwable => AttributeException::classNotFound('Cache'), 3161, '[DI_3161] Cannot register \'Cache\': class does not exist.', ['class' => 'Cache']],
             'missingLifecycle' => [static fn(): \Throwable => AttributeException::missingLifecycle('Cache', 'Provides'), 3162, '[DI_3162] \'Cache\' uses #[Provides] without #[Singleton], #[Scoped] or #[Transient].', ['class' => 'Cache', 'attribute' => 'Provides']],
+            'ofType' => [static fn(): \Throwable => UnnamedMetadataException::ofType('stdClass'), 3163, '[DI_3163] Cannot register an entry of type \'stdClass\': it has no public string $name or $className.', ['type' => 'stdClass']],
             'parameterNotResolvable' => [static fn(): \Throwable => ContainerException::parameterNotResolvable('Mailer', 'transport'), 3111, '[DI_3111] Cannot resolve parameter \'$transport\' of \'Mailer\'.', ['consumer' => 'Mailer', 'parameter' => 'transport']],
             'resolutionFailed' => [static fn(): \Throwable => ContainerException::resolutionFailed('cache', new \RuntimeException('secret')), 3112, '[DI_3112] Failed to resolve \'cache\': RuntimeException raised.', ['serviceId' => 'cache']],
             'factoryError' => [static fn(): \Throwable => ContainerException::factoryError('cache', new \LogicException('secret')), 3113, '[DI_3113] Factory for \'cache\' failed: LogicException raised.', ['serviceId' => 'cache']],

@@ -164,6 +164,18 @@ final class CachingLogger implements LoggerInterface
 new ClassDiscoveryBridge($container)->registerFromClassNames([FileLogger::class, CachingLogger::class]);
 ```
 
+With `kariricode/class-discovery` installed, a scan finds the classes. Filtered by the bridge's attributes, it loads only the ones that declare a service:
+
+```php
+// illustrative — scans your application's src/
+use KaririCode\ClassDiscovery\Core\Scanner\AttributeScanner;
+
+$found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, [__DIR__ . '/src']);
+new ClassDiscoveryBridge($container)->registerFromMetadata($found->getClasses());
+```
+
+Each call registers the whole batch or, when it refuses a class, nothing ([ADR-011](docs/adr/ADR-011-discovered-services-are-one-batch.md)).
+
 ## Performance
 
 `composer bench` on a single-core Xeon VM (PHP 8.4.26, OPcache, JIT off): a cached singleton costs about 50 ns in both modes; a transient service with two dependencies 2.4 µs at runtime and 1.0–1.2 µs compiled (2.0–2.3×); lazy ghost creation about 0.9 µs in both. Numbers are machine-specific — compare modes, not absolute values ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
@@ -188,6 +200,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | `BindingException` | 3100–3107 | `Configuration` | invalid, duplicate or missing registration; write after `freeze()` |
 | `CompilationException` | 3130–3133 | `Configuration` | the graph cannot be compiled or written |
 | `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
+| `UnnamedMetadataException` | 3163 | `Configuration` | a discovery entry that names no class |
 
 ## Conformance
 

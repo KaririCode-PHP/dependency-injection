@@ -7,6 +7,7 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
     ├── Compiled definitions (ADR-002)         ├── Events for P5 (ADR-006)
     │                                          ├── Exception bases, DiCode (ADR-009)
     │                                          └── One rule per constructor, typed data (ADR-010)
+    ├── Discovered services as one batch (ADR-011)
     └── Delivery: gates and supply chain (ADR-007), toolchain (ADR-008)
 ```
 
@@ -23,5 +24,6 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-008](adr/ADR-008-toolchain-through-kcode.md) | The toolchain through KaririCode Devkit, with the root configs |
 | [ADR-009](adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
 | [ADR-010](adr/ADR-010-specification-4.8.1-failures-and-lanes.md) | Specification 4.8.1: one rule per named constructor, typed failure data, two lane modes |
+| [ADR-011](adr/ADR-011-discovered-services-are-one-batch.md) | Discovered services are checked as one batch |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |

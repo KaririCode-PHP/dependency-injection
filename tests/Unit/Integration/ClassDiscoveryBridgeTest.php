@@ -6,22 +6,27 @@ namespace KaririCode\DependencyInjection\Tests\Unit\Integration;
 
 use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Container;
-use KaririCode\DependencyInjection\Exception\AttributeException;
+use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
+use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
 use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
 use KaririCode\DependencyInjection\Tests\Fixture\AuthMiddleware;
 use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\ConflictingLifecycleService;
 use KaririCode\DependencyInjection\Tests\Fixture\CorsMiddleware;
 use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\DecoratorWithoutInner;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\HeavyService;
 use KaririCode\DependencyInjection\Tests\Fixture\InterfaceBoundLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LifecycleOnInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\OrphanLazyService;
 use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
 use KaririCode\DependencyInjection\Tests\Fixture\SingletonService;
 use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\TransientHandler;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -94,7 +99,6 @@ final class ClassDiscoveryBridgeTest extends TestCase
         $this->bridge->registerFromMetadata([
             (object) ['name' => SingletonService::class],
             (object) ['className' => TransientHandler::class],
-            (object) ['unrelated' => true],
             RequestContext::class,
         ]);
 
@@ -104,21 +108,82 @@ final class ClassDiscoveryBridgeTest extends TestCase
     }
 
     #[Test]
-    public function rejectsInvalidAttributeCombinations(): void
+    public function refusesMetadataThatNamesNoClass(): void
     {
-        $cases = [
-            ConflictingLifecycleService::class => 3160,
-            'Missing\\Service' => 3161,
-            OrphanLazyService::class => 3162,
-        ];
+        try {
+            $this->bridge->registerFromMetadata([SingletonService::class, (object) ['unrelated' => true]]);
+            self::fail('The entry must be refused.');
+        } catch (UnnamedMetadataException $exception) {
+            self::assertSame(3163, $exception->getCode());
+            self::assertSame('stdClass', $exception->type);
+        }
 
-        foreach ($cases as $class => $code) {
-            try {
-                $this->bridge->registerFromClassNames([$class]);
-                self::fail("{$class} must be rejected.");
-            } catch (AttributeException $exception) {
-                self::assertSame($code, $exception->getCode(), $class);
+        self::assertSame([], $this->container->bindings->all());
+    }
+
+    /** @return iterable<string, array{list<string>, int}> */
+    public static function refusedClasses(): iterable
+    {
+        yield 'two lifecycles' => [[ConflictingLifecycleService::class], 3160];
+        yield 'a class that does not exist' => [['Missing\\Service'], 3161];
+        yield '#[Lazy] without a lifecycle' => [[OrphanLazyService::class], 3162];
+        yield 'an id bound in the container' => [[InterfaceBoundLogger::class], 3100];
+        yield 'an id bound earlier in the batch' => [[RequestContext::class, RequestContext::class], 3100];
+        yield 'a lifecycle on an interface' => [[LifecycleOnInterface::class], 3101];
+        yield 'a decorator listed twice' => [[CachingLogger::class], 3106];
+        yield 'a decorator that takes no inner service' => [[DecoratorWithoutInner::class], 3106];
+    }
+
+    /** @param list<string> $refused */
+    #[Test]
+    #[DataProvider('refusedClasses')]
+    public function aRefusedBatchLeavesTheContainerUnchanged(array $refused, int $code): void
+    {
+        $this->container->singleton(LoggerInterface::class, FileLogger::class);
+        $before = $this->container->bindings->all();
+
+        try {
+            $this->bridge->registerFromClassNames([SingletonService::class, CachingLogger::class, ...$refused]);
+            self::fail('The batch must be refused.');
+        } catch (DependencyInjectionException $exception) {
+            self::assertSame($code, $exception->getCode());
+        }
+
+        self::assertSame($before, $this->container->bindings->all());
+        self::assertSame([], $this->container->freeze()->decorators->all());
+    }
+
+    #[Test]
+    public function aFrozenContainerRefusesTheBatch(): void
+    {
+        $this->container->bindings->freeze();
+
+        try {
+            $this->bridge->registerFromClassNames([CachingLogger::class, SingletonService::class]);
+            self::fail('The batch must be refused.');
+        } catch (BindingException $exception) {
+            self::assertSame(3102, $exception->getCode());
+            self::assertSame(SingletonService::class, $exception->serviceId);
+        }
+
+        self::assertSame([], $this->container->freeze()->decorators->all());
+    }
+
+    #[Test]
+    public function attributesListsEveryClassAttributeOfThePackage(): void
+    {
+        $declared = [];
+
+        foreach (glob(\dirname(__DIR__, 3) . '/src/Attribute/*.php') ?: [] as $file) {
+            $class = 'KaririCode\\DependencyInjection\\Attribute\\' . basename($file, '.php');
+            self::assertTrue(class_exists($class), $class);
+            $flags = new \ReflectionClass($class)->getAttributes(\Attribute::class)[0]->newInstance()->flags;
+
+            if (0 !== ($flags & \Attribute::TARGET_CLASS)) {
+                $declared[] = $class;
             }
         }
+
+        self::assertEqualsCanonicalizing($declared, ClassDiscoveryBridge::ATTRIBUTES);
     }
 }

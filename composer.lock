@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "910bd30e2aa4b4fdedb25e9f5a8a7c58",
+    "content-hash": "cea1f3b79c91a6b2b9119b6da23eb37a",
     "packages": [
         {
             "name": "kariricode/contract",
@@ -247,7 +247,131 @@
             "time": "2019-01-08T18:20:26+00:00"
         }
     ],
-    "packages-dev": [],
+    "packages-dev": [
+        {
+            "name": "kariricode/class-discovery",
+            "version": "v3.2.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/KaririCode-PHP/class-discovery.git",
+                "reference": "7e3c85e7d13f4c13a191487ca953806a6caa0d59"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/KaririCode-PHP/class-discovery/zipball/7e3c85e7d13f4c13a191487ca953806a6caa0d59",
+                "reference": "7e3c85e7d13f4c13a191487ca953806a6caa0d59",
+                "shasum": ""
+            },
+            "require": {
+                "kariricode/contract": "^2.11",
+                "php": "^8.4",
+                "psr/clock": "^1.0"
+            },
+            "suggest": {
+                "kariricode/cache": "For PSR-16 cache integration via CacheBridge",
+                "kariricode/configurator": "For environment-aware discovery configuration",
+                "kariricode/dependency-injection": "For PSR-11 container integration",
+                "psr/simple-cache": "For CacheBridge (any PSR-16 cache implementation)"
+            },
+            "type": "library",
+            "extra": {
+                "kariricode": {
+                    "arfa": {
+                        "level": 1,
+                        "version": "1.3"
+                    },
+                    "asvs": {
+                        "level": 1,
+                        "version": "5.0"
+                    },
+                    "spec": "4.8.1",
+                    "component": "class-discovery",
+                    "providers": [
+                        "KaririCode\\ClassDiscovery\\Provider\\ClassDiscoveryServiceProvider"
+                    ],
+                    "error-code-range": "8700–8799"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "KaririCode\\ClassDiscovery\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Walmir Silva",
+                    "email": "walmir.silva@kariricode.org"
+                }
+            ],
+            "description": "PHP 8.4+ class discovery component with attribute scanning, caching, and dependency analysis. Part of the KaririCode Framework ecosystem.",
+            "homepage": "https://github.com/KaririCode-PHP/class-discovery",
+            "keywords": [
+                "KaririCode",
+                "PSR-4",
+                "attributes",
+                "class-discovery",
+                "reflection",
+                "tokenizer"
+            ],
+            "support": {
+                "issues": "https://github.com/KaririCode-PHP/class-discovery/issues",
+                "source": "https://github.com/KaririCode-PHP/class-discovery"
+            },
+            "time": "2026-12-20T02:03:13+00:00"
+        },
+        {
+            "name": "psr/clock",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/php-fig/clock.git",
+                "reference": "e41a24703d4560fd0acb709162f73b8adfc3aa0d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/php-fig/clock/zipball/e41a24703d4560fd0acb709162f73b8adfc3aa0d",
+                "reference": "e41a24703d4560fd0acb709162f73b8adfc3aa0d",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^7.0 || ^8.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Psr\\Clock\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "PHP-FIG",
+                    "homepage": "https://www.php-fig.org/"
+                }
+            ],
+            "description": "Common interface for reading the clock.",
+            "homepage": "https://github.com/php-fig/clock",
+            "keywords": [
+                "clock",
+                "now",
+                "psr",
+                "psr-20",
+                "time"
+            ],
+            "support": {
+                "issues": "https://github.com/php-fig/clock/issues",
+                "source": "https://github.com/php-fig/clock/tree/1.0.0"
+            },
+            "time": "2022-11-25T14:36:26+00:00"
+        }
+    ],
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {},

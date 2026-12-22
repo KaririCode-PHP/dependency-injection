@@ -20,6 +20,7 @@ use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
 use KaririCode\DependencyInjection\Exception\DiCode;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
+use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerExceptionInterface;
@@ -42,6 +43,7 @@ final class ExceptionHierarchyTest extends TestCase
         BindingException::class => Configuration::class,
         CompilationException::class => Configuration::class,
         AttributeException::class => Configuration::class,
+        UnnamedMetadataException::class => Configuration::class,
     ];
 
     #[Test]
