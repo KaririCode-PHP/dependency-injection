@@ -39,7 +39,7 @@ $read = static function (array $answer): array {
         throw new RuntimeException("Not the expected answer:\n{$output}");
     }
 
-    return [round($nanoseconds / 1000, 1), round((int) $found[1] / 1000, 1), round((int) $found[2] / 1000, 1), (int) $found[3]];
+    return [round($nanoseconds / 1000), round((int) $found[1] / 1000, 1), round((int) $found[2] / 1000), (int) $found[3]];
 };
 $percentile = static function (array $values, float $share): float {
     sort($values);
