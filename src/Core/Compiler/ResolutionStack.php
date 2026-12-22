@@ -24,7 +24,7 @@ use KaririCode\DependencyInjection\Exception\NotFoundException;
  *
  * Example:
  *
- *     $stack = new ResolutionStack($container, $definitions);
+ *     $stack = new ResolutionStack(\WeakReference::create($container), $definitions);
  *     $id = $stack->failed($exception) ?? $requested;
  *     $chain = $stack->cycle(debug_backtrace());
  *
@@ -38,10 +38,36 @@ use KaririCode\DependencyInjection\Exception\NotFoundException;
  */
 final readonly class ResolutionStack
 {
+    /** @var array<array-key, string> Service id → the method of the generated class that builds it; empty for one generated before 5.2. */
+    private array $methods;
+
+    /** @var array<string, array-key> The same, method first. */
+    private array $services;
+
+    /** @var array<string, list<array{int, int, string}>> Method → first line, last line and id of what is built in it, in the order of the first lines. */
+    private array $places;
+
+    /** @var array<array-key, string> Service id → the bits of what it needs. */
+    private array $needs;
+
+    /**
+     * The container is held weakly: it owns this object.
+     *
+     * @param \WeakReference<Container> $container
+     */
     public function __construct(
-        private Container $container,
+        private \WeakReference $container,
         private ?CompiledDefinitions $compiled,
-    ) {}
+    ) {
+        /** @var array{METHOD_MAP?: array<array-key, string>, AUTOWIRED_MAP?: array<array-key, string>, PLACES?: array<string, list<array{int, int, string}>>, IN_PLACE?: list<array{int, int, string}>, NEEDS?: array<array-key, string>} $constants what ContainerCompiler writes; reflection does not carry the type of a constant (E-077) */
+        $constants = $compiled instanceof CompiledBindings ? new \ReflectionClass($compiled)->getConstants() : [];
+
+        $this->methods = ($constants['METHOD_MAP'] ?? []) + ($constants['AUTOWIRED_MAP'] ?? []);
+        $this->services = array_flip($this->methods);
+        // 5.3.0 wrote one list for the whole class.
+        $this->places = $constants['PLACES'] ?? ['' => $constants['IN_PLACE'] ?? []];
+        $this->needs = $constants['NEEDS'] ?? [];
+    }
 
     /**
      * @param list<Frame> $frames Of debug_backtrace(), the innermost first.
@@ -50,21 +76,16 @@ final readonly class ResolutionStack
      */
     public function building(array $frames): array
     {
-        $services = $this->servicesByMethod();
         $ids = [];
         $own = null;
         $called = [];
 
         foreach ($frames as $frame) {
             $asked = $this->askedOf($frame);
-            $built = $this->isGenerated($frame) ? $services[$frame['function']] ?? null : null;
+            $built = $this->builtBy($frame);
 
             if (null !== $built) {
-                foreach (array_reverse($this->inPlaceAbove($called)) as $id) {
-                    $ids[] = $id;
-                }
-
-                $ids[] = $built;
+                array_push($ids, ...array_reverse([$built, ...$this->inPlaceAbove($frame['function'], $called)]));
             } elseif (null !== $asked && $asked !== $own) {
                 $ids[] = $asked;
             }
@@ -98,10 +119,41 @@ final readonly class ResolutionStack
         return null;
     }
 
+    /**
+     * A service that needs another one needs all that this one does, so $id
+     * needs none of those under construction when each has a bit that it lacks.
+     *
+     * @param list<string> $building
+     *
+     * @return string|null The bits of the compiled ones under construction; null when $id may need one of them.
+     */
+    public function apart(string $id, array $building): ?string
+    {
+        $needed = $this->needs[$id] ?? '';
+        $all = '';
+
+        foreach ($building as $service) {
+            $bits = $this->needs[$service] ?? '';
+
+            // One that is not compiled has a mark.
+            if ('' === $bits && ! isset($this->methods[$service])) {
+                continue;
+            }
+
+            // Without a bit, nothing tells how the one that is asking came to the container.
+            if ($bits === ($bits & $needed)) {
+                return null;
+            }
+
+            $all |= $bits;
+        }
+
+        return $all;
+    }
+
     /** The id of the innermost service that was being built when the exception was thrown; null when it was not a compiled one. */
     public function failed(\Throwable $exception): ?string
     {
-        $services = $this->servicesByMethod();
         // The get() that did not find an id is in the trace too, before the service that asked for it.
         $lookups = $exception instanceof NotFoundException ? 2 : 1;
         $line = $exception->getLine();
@@ -109,8 +161,10 @@ final readonly class ResolutionStack
         foreach ($exception->getTrace() as $frame) {
             ['class' => $class, 'function' => $function] = $frame + ['class' => '', 'function' => ''];
 
-            if (isset($services[$function]) && $this->compiled instanceof $class) {
-                return array_reverse($this->inPlaceAt($line))[0] ?? $services[$function];
+            $built = $this->compiled instanceof $class ? $this->serviceOf($function) : null;
+
+            if (null !== $built) {
+                return array_reverse($this->inPlaceAt($function, $line))[0] ?? $built;
             }
 
             $line = $frame['line'] ?? 0;
@@ -132,19 +186,23 @@ final readonly class ResolutionStack
     {
         $id = $frame['args'][0] ?? null;
 
-        return 'resolve' === $frame['function'] && $this->container === ($frame['object'] ?? null) && \is_string($id) ? $id : null;
+        return 'resolve' === $frame['function'] && $this->container->get() === ($frame['object'] ?? null) && \is_string($id) ? $id : null;
     }
 
     /**
      * Two containers may share one object of compiled definitions, so the context tells them apart.
      *
      * @param Frame $frame
+     *
+     * @return string|null The service that the generated method of this frame builds.
      */
-    private function isGenerated(array $frame): bool
+    private function builtBy(array $frame): ?string
     {
         $context = $frame['args'][0] ?? null;
 
-        return $this->compiled === ($frame['object'] ?? null) && $context instanceof ResolutionContext && $context->serves($this->container);
+        return $this->compiled === ($frame['object'] ?? null) && $context instanceof ResolutionContext && $context->serves($this->container)
+            ? $this->serviceOf($frame['function'])
+            : null;
     }
 
     /**
@@ -152,26 +210,33 @@ final readonly class ResolutionStack
      *
      * @return list<string> The services written in place that were under construction, outermost first.
      */
-    private function inPlaceAbove(array $called): array
+    private function inPlaceAbove(string $method, array $called): array
     {
-        $ids = $this->inPlaceAt($called['line'] ?? 0);
-        $last = array_pop($ids);
-        $asked = \in_array(needle: $called['function'] ?? '', haystack: ['get', 'offsetGet'], strict: true) ? $called['args'][0] ?? null : null;
+        $ids = $this->inPlaceAt($method, $called['line'] ?? 0);
+        $function = $called['function'] ?? '';
+        $at = array_search(needle: $called['args'][0] ?? null, haystack: $ids, strict: true);
 
-        // A service stands on the line where the container is asked for it: giving it is not building it there.
-        return null === $last || $last === $asked ? $ids : [...$ids, $last];
+        // On the line where a service stands, an alias of it may stand as well, and the container is asked for it or
+        // decorates it there. Asked for, it is not built there; decorated, it is, and what it stands for is ready.
+        return match (true) {
+            false === $at => $ids,
+            'get' === $function || 'offsetGet' === $function => \array_slice(array: $ids, offset: 0, length: $at),
+            'decorate' === $function => \array_slice(array: $ids, offset: 0, length: $at + 1),
+            default => $ids,
+        };
     }
 
-    /** @return list<string> The services written in place whose lines hold a line of the generated class, outermost first. */
-    private function inPlaceAt(int $line): array
+    /** @return list<string> The services written in place in a method whose lines hold this one, outermost first. */
+    private function inPlaceAt(string $method, int $line): array
     {
-        $places = $this->constants()['IN_PLACE'] ?? [];
         $ids = [];
 
-        foreach (\is_array($places) ? $places : [] as $place) {
-            [$first, $last, $id] = \is_array($place) ? $place : [0, 0, ''];
+        foreach ($this->places[$method] ?? $this->places[''] ?? [] as [$first, $last, $id]) {
+            if ($line < $first) {
+                break;
+            }
 
-            if ($first <= $line && $line <= $last && \is_string($id)) {
+            if ($line <= $last) {
                 $ids[] = $id;
             }
         }
@@ -179,24 +244,9 @@ final readonly class ResolutionStack
         return $ids;
     }
 
-    /** @return array<string, mixed> The constants of the generated class. */
-    private function constants(): array
+    /** The service that a method of the generated class builds; null for its other methods. */
+    private function serviceOf(string $method): ?string
     {
-        return $this->compiled instanceof CompiledBindings ? new \ReflectionClass($this->compiled)->getConstants() : [];
-    }
-
-    /** @return array<string, string> Method of the generated class → service id; empty for one generated before 5.2. */
-    private function servicesByMethod(): array
-    {
-        $constants = $this->constants();
-        $services = [];
-
-        foreach ([$constants['METHOD_MAP'] ?? [], $constants['AUTOWIRED_MAP'] ?? []] as $map) {
-            foreach (\is_array($map) ? $map : [] as $id => $method) {
-                $services[\is_string($method) ? $method : ''] = (string) $id;
-            }
-        }
-
-        return $services;
+        return isset($this->services[$method]) ? (string) $this->services[$method] : null;
     }
 }

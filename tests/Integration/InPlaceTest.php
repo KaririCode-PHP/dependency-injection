@@ -18,6 +18,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\ExplodingService;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\After;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Before;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
@@ -96,7 +97,7 @@ final class InPlaceTest extends TestCase
                         $s['Before'] ??= new \Before(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
-                        $s['Hooked'] ??= new \Hooked($s['Container'] ?? $c->get('Container'), $s['Hook'] ?? $c->get('Hook')),
+                        $s['Hooked'] ??= new \Hooked($s['Container'] ?? $c->get('Container', "\x01", self::NEEDS), $s['Hook'] ?? $c->get('Hook', "\x01", self::NEEDS)),
                         $s['After'] ??= new \After(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
@@ -176,7 +177,7 @@ final class InPlaceTest extends TestCase
     #[Test]
     public function anIdMayHoldAnything(): void
     {
-        $ids = ["it's", "two\nlines", "a\0[b", '%in_place%', '%methods%', '\\', '42', "last\n]"];
+        $ids = ["it's", "two\nlines", "a\0[b", '%places%', '%methods%', '\\', '42', "last\n]"];
         $container = Compile::container(static function (Container $c) use ($ids): void {
             foreach ($ids as $position => $id) {
                 $c->singleton($id, $ids[$position + 1] ?? ExplodingService::class);
@@ -290,23 +291,103 @@ final class InPlaceTest extends TestCase
         ], $loaded);
     }
 
-    // ── Classes that 5.2.0 generated ─────────────────────────────────────
-
+    /** An alias and what it stands for may be written on one line. */
     #[Test]
-    public function aClassThatAnEarlierReleaseGeneratedHearsAChange(): void
+    public function theChainOfACycleHoldsWhenTheContainerTakesPart(): void
     {
-        $container = $this->earlier(static fn(Container $c) => $c->instance(LoggerInterface::class, new CustomLogger()));
+        $configure = static function (Container $c): void {
+            $c->singleton('a', 'b');
+            $c->singleton('b', 'c');
+            $c->singleton('c', HookedLogger::class);
+        };
+        $container = Compile::container(static function (Container $c) use ($configure): void {
+            $c->instance(Hook::class, new Hook(static fn() => null));
+            $configure($c);
+        }, new RecordingDispatcher());
+        $container->instance(Hook::class, new Hook(static fn(Container $c) => $c->get('c')));
+
+        $this->expectException(CircularDependencyException::class);
+        $this->expectExceptionMessage('a → b → c → c.');
+
+        $container->get('a');
+    }
+
+    /** The ninth service that asks at run time has its bit in a second byte. */
+    #[Test]
+    public function theCompilerTellsWhichServicesNeedOneThatAsksAtRunTime(): void
+    {
+        $code = $this->generated(static function (Container $c): void {
+            foreach (range(1, 9) as $number) {
+                $c->singleton("given {$number}", static fn() => null);
+                $c->singleton("asks {$number}", "given {$number}");
+            }
+
+            $c->singleton('above', 'asks 9');
+            $c->singleton('apart', FileLogger::class);
+        });
+        $needs = <<<'PHP'
+                private const array NEEDS = [
+                    'above' => "\x01",
+                    'asks 1' => "\x02",
+                    'asks 2' => "\x04",
+                    'asks 3' => "\x08",
+                    'asks 4' => "\x10",
+                    'asks 5' => "\x20",
+                    'asks 6' => "\x40",
+                    'asks 7' => "\x80",
+                    'asks 8' => "\x00\x01",
+                    'asks 9' => "\x01",
+                ];
+            PHP;
+
+        self::assertStringContainsString($needs, $code);
+        self::assertStringContainsString('$c->get(\'given 8\', "\x00\x01", self::NEEDS)', $code);
+    }
+
+    // ── Classes that earlier releases generated ──────────────────────────
+
+    /** @return iterable<string, array{string}> */
+    public static function releases(): iterable
+    {
+        yield '5.2.0' => ['5.2.0'];
+        yield '5.3.0' => ['5.3.0'];
+    }
+
+    #[DataProvider('releases')]
+    #[Test]
+    public function aClassThatAnEarlierReleaseGeneratedHearsAChange(string $release): void
+    {
+        $container = $this->earlier($release, static fn(Container $c) => $c->instance(LoggerInterface::class, new CustomLogger()));
 
         self::assertInstanceOf(CustomLogger::class, Resolve::typed($container, LateGraph::class)->after->logger);
         self::assertSame(Resolve::typed($container, LateGraph::class)->after, $container->get(After::class));
     }
 
+    #[DataProvider('releases')]
     #[Test]
-    public function aClassThatAnEarlierReleaseGeneratedRefusesACycle(): void
+    public function aClassThatAnEarlierReleaseGeneratedRefusesACycle(string $release): void
     {
-        $container = $this->earlier(static fn(Container $c) => $c->get(LateGraph::class));
+        $times = 0;
+        $container = $this->earlier($release, static function (Container $c) use (&$times): void {
+            if (0 === $times++) {
+                $c->get(Hooked::class);
+            }
+        });
 
         $this->expectException(CircularDependencyException::class);
+        $this->expectExceptionMessage(implode(' → ', [LateGraph::class, Hooked::class, Hooked::class]));
+
+        $container->get(LateGraph::class);
+    }
+
+    #[DataProvider('releases')]
+    #[Test]
+    public function aClassThatAnEarlierReleaseGeneratedNamesWhatFailed(string $release): void
+    {
+        $container = $this->earlier($release, static fn() => throw new \LogicException('on purpose'));
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage("Failed to resolve '" . Hooked::class . "'");
 
         $container->get(LateGraph::class);
     }
@@ -319,9 +400,9 @@ final class InPlaceTest extends TestCase
     }
 
     /** @param \Closure(Container): mixed $change */
-    private function earlier(\Closure $change): Container
+    private function earlier(string $release, \Closure $change): Container
     {
-        $container = Container::fromCompiled($this->loaded((string) file_get_contents(\dirname(__DIR__) . '/Fixture/services-of-5.2.0.php.txt')));
+        $container = Container::fromCompiled($this->loaded((string) file_get_contents(\dirname(__DIR__) . "/Fixture/services-of-{$release}.php.txt")));
         $container->instance(Hook::class, new Hook($change));
 
         return $container;

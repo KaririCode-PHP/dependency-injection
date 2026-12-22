@@ -7,6 +7,7 @@ namespace KaririCode\DependencyInjection\Tests\Support;
 use KaririCode\Contract\DI\BindableContainer;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Provider\DeferredProvider;
+use Psr\Container\ContainerInterface;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 
@@ -14,6 +15,10 @@ use Random\Randomizer;
  * Services drawn from a seed: their classes, how they are bound, what some of
  * their constructors do to the container, and what is asked of it. The same
  * seed gives the same graph everywhere.
+ *
+ * A given service comes from a factory that asks the container for what its
+ * class needs, and a dependency may be chosen by a closure; both are
+ * registered at run time, compiled or not.
  *
  * @phpstan-type Service array{index: int, id: string, class: string, scope: string, contract: bool, number: string|null, below: array<int, true>}
  */
@@ -27,6 +32,9 @@ final class RandomGraph
 
     /** @var list<\Closure(Container): mixed> */
     private array $bindings = [];
+
+    /** @var list<\Closure(Container): mixed> */
+    private array $factories = [];
 
     /** @var array<string, array{string, \Closure(Container, Journal): mixed, bool}> Class → what its constructor does, and whether only once. */
     private array $acts = [];
@@ -60,11 +68,23 @@ final class RandomGraph
         unlink($path);
     }
 
-    public function register(Container $container): void
+    public function register(Container $container): Container
     {
         foreach ($this->bindings as $binding) {
             $binding($container);
         }
+
+        return $this->give($container);
+    }
+
+    /** Registers what a compiled container does not have. */
+    public function give(Container $container): Container
+    {
+        foreach ($this->factories as $factory) {
+            $factory($container);
+        }
+
+        return $container;
     }
 
     /** @return list<string> What was built, in order, and what each step gave; it ends at a cycle. */
@@ -112,26 +132,35 @@ final class RandomGraph
     /** The code of a service, of what may take its place (R) and of its decorator (D). */
     private function service(int $index): string
     {
-        $scope = ['shared', 'shared', 'shared', 'shared', 'shared', 'new', 'new', 'unbound', 'scoped', 'lazy'][$this->between(0, 9)];
-        $contract = 'unbound' !== $scope && $this->oneIn(4);
+        $scope = ['shared', 'shared', 'shared', 'shared', 'shared', 'new', 'new', 'unbound', 'scoped', 'lazy', 'given'][$this->between(0, 10)];
+        $contract = 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(4);
         $below = [];
+        $needs = [];
         $parameters = [];
 
         for ($left = $this->between(0, min(4, $index)); $left > 0; $left--) {
             $dependency = $this->services[$this->oneIn(4) ? $this->between(0, $index - 1) : $this->between(max(0, $index - 4), $index - 1)];
             $below += [$dependency['index'] => true] + $dependency['below'];
+            $needs[] = $dependency['id'];
             $parameters['$d' . $left] = match (true) {
+                'given' === $scope => "\\{$dependency['id']}",
                 null !== $dependency['number'] && $this->oneIn(2) => "#[Inject('{$dependency['number']}')] object",
                 $this->oneIn(8) => "?\\{$dependency['id']}",
                 default => "\\{$dependency['id']}",
             };
         }
 
-        if ($this->oneIn(10)) {
+        if ('given' !== $scope && $this->oneIn(10)) {
             $parameters['$missing'] = '?Absent';
         }
 
+        $this->atRunTime($index, $scope, $needs);
         $names = implode(', ', array_keys($parameters));
+
+        if ('given' !== $scope && $this->oneIn(4)) {
+            $parameters['$container'] = '\\' . Container::class;
+        }
+
         [$promotes, $marked, $body] = $this->oneIn(3) ? ['public ', ', Quiet', ''] : ['', '', "Journal::built(\$this, [{$names}]);"];
         $list = implode(', ', array_map(
             static fn(string $type, string $name): string => preg_replace('/^(#\[.*\] )?/', '$1' . $promotes, $type) . " {$name}",
@@ -144,7 +173,7 @@ final class RandomGraph
             'class' => "{$this->namespace}\\N{$index}",
             'scope' => $scope,
             'contract' => $contract,
-            'number' => 'unbound' !== $scope && $this->oneIn(10) ? (string) (100 + $index) : null,
+            'number' => 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(10) ? (string) (100 + $index) : null,
             'below' => $below,
         ];
 
@@ -159,7 +188,7 @@ final class RandomGraph
     {
         ['id' => $id, 'class' => $class, 'scope' => $scope, 'index' => $index, 'number' => $number] = $service;
 
-        if ('unbound' === $scope) {
+        if ('unbound' === $scope || 'given' === $scope) {
             return;
         }
 
@@ -199,13 +228,13 @@ final class RandomGraph
 
         $this->acts[$actor['class']] = match ($this->between(0, 6)) {
             0, 1 => ["gives {$id}", $give, ! $this->oneIn(4)],
-            2 => \in_array($target['scope'], ['unbound', 'lazy'], true)
+            2 => \in_array($target['scope'], ['unbound', 'lazy', 'given'], true)
                 ? ["gives {$id}", $give, true]
                 : ["replaces {$id}", fn(Container $c) => $c->replace($id, "{$this->namespace}\\R{$target['index']}"), true],
             3 => ! $target['contract'] || 'lazy' === $target['scope'] || $above
                 ? ['does nothing', static fn() => null, true]
                 : ["decorates {$id}", fn(Container $c) => $c->decorate($id, "{$this->namespace}\\D{$target['index']}"), true],
-            4 => ["asks for {$id}", static fn(Container $c, Journal $j) => $j->add('  ' . $j->name($c->get($id))), ! $above],
+            4 => ["asks for {$id}", static fn(Container $c, Journal $j) => $j->add('  ' . $j->name($c->get($id))), $this->oneIn(2)],
             5 => ['fails', static fn() => throw new \LogicException('on purpose'), $this->oneIn(2)],
             default => ["defers {$id}", static fn(Container $c) => $c->addProvider(self::provider($id, $give)), true],
         };
@@ -227,6 +256,35 @@ final class RandomGraph
     {
         $container->endScope('request');
         $container->beginScope('request');
+    }
+
+    /**
+     * What a service has that no compiled container knows: its factory, or a closure that chooses its first dependency.
+     *
+     * @param list<string> $needs
+     */
+    private function atRunTime(int $index, string $scope, array $needs): void
+    {
+        $class = "{$this->namespace}\\N{$index}";
+
+        if ('given' === $scope) {
+            $shared = ! $this->oneIn(3);
+            $this->factories[] = fn(Container $c) => $c->bind($class, $this->factory($index, $needs), $shared);
+        } elseif ('unbound' !== $scope && [] !== $needs && $this->oneIn(6)) {
+            $this->factories[] = static fn(Container $c) => $c->when($class)->needs($needs[0])->give(static fn(ContainerInterface $c): mixed => $c->get($needs[0]));
+        }
+    }
+
+    /**
+     * @param list<string> $needs
+     *
+     * @return \Closure(Container): object
+     */
+    private function factory(int $index, array $needs): \Closure
+    {
+        $class = "{$this->namespace}\\N{$index}";
+
+        return static fn(Container $c): object => new $class(...array_map($c->get(...), $needs));
     }
 
     /** @param Service $target */
