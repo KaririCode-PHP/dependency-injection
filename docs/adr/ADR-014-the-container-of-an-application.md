@@ -1,6 +1,6 @@
 # ADR-014: The Container of an Application
 
-**Status:** Proposed
+**Status:** Accepted — V5.2.0
 **Date:** 2026-12-22
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
