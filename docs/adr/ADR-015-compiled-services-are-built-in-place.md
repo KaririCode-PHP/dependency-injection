@@ -1,6 +1,6 @@
 # ADR-015: Compiled Services Are Built in Place
 
-**Status:** Proposed — V5.3.0
+**Status:** Accepted — V5.3.0
 **Date:** 2026-12-22
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
