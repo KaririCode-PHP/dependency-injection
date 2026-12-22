@@ -55,17 +55,26 @@ resolve(id):
   1. singletons[id]                  → return
   2. id in instances (instance())   → return, null included
   3. deferred provider owns id      → register + boot it, resolve(id) again
-  4. compiled, direct context       → compiled->resolve(id, direct); no guard and no event
+  4. compiled, direct context, and
+     no graph under construction    → compiled->resolve(id, direct); no mark and no event
   5. the container's own ids        → the container
   6. id resolved by this call stack → CircularDependencyException 3150 (full chain)
-  7. compiled definitions has(id)   → compiled->resolve(id, asking)
+  7. compiled definitions has(id), and nothing took its place at run time
+                                    → compiled->resolve(id, direct, or asking when
+                                      the container takes part, ADR-013)
   8. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember()
-  9. compiled autowires(id)         → compiled->resolve(id, asking)
+  9. compiled autowires(id)         → as in 7
  10. instantiable class             → auto-wire, decorate
  11. otherwise                      → NotFoundException 3110 / 3114
   steps 7–10 run with the id marked (released in finally); afterwards
   dispatch ServiceResolved(id, nanoseconds)
 ```
+
+A constructor may hold the container and change it while a graph is under
+construction. The change reaches every service whose construction begins after
+it, compiled or not. A service already under construction goes to whoever asked
+for it, and is kept as the shared one unless the change gave its id another
+value or definition (`ChangeDuringResolutionTest`).
 
 Argument resolution (constructors, decorators, `call()`, compiled code), first match wins: named override → `#[Inject(id)]` → contextual binding → class type that `has()` → default value → `null` if nullable → `ContainerException` 3111. A variadic receives only an explicit override.
 
@@ -296,7 +305,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 9 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ContainerCompiler`, `FailureOrigin`, `GraphCheck`, `ResolutionContext`, `ServiceCode` |
+| Core/Compiler/ | 9 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 12 | `DependencyInjectionException` (interface), `DiCode` and ten exceptions |

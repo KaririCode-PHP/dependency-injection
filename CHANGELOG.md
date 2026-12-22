@@ -4,6 +4,31 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.2.1] — 2026-12-22
+
+### Fixed
+
+The first two came with 5.2.0, in the compiled container, where services
+build each other. Update without compiling again: the correction is in the
+package, not in the generated code.
+
+- **A constructor that changes the container is heard by the rest of the
+  graph.** `instance()`, `replace()`, `bind()`, `decorate()` or a deferred
+  provider, called while a graph was being built, was ignored by what was
+  still to be built, and `get()` went on giving the compiled service. In 5.1
+  `instance()` and `decorate()` worked. What was built before keeps what it
+  took (ADR-013).
+- **A cycle closed by a constructor that holds the container raises 3150.**
+  It used to recurse until PHP ran out of memory.
+- A shared or scoped service whose own constructor gives its id another value
+  or definition is not the one kept, compiled or not: `get()` gives the new
+  one from then on.
+- A binding added at run time for a compiled service that was already built
+  takes its place. `replace()` and `instance()` did; `bind()`, `singleton()`,
+  `scoped()`, `lazy()` and `register()` left the old object.
+- A discarded container frees its services at once when it takes part in the
+  builds too: with an event dispatcher, or after a change.
+
 ## [5.2.0] — 2026-12-22
 
 ### Added

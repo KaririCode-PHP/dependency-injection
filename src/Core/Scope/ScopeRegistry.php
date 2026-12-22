@@ -43,6 +43,9 @@ final class ScopeRegistry
     /** @var array<string, array<string, mixed>> scope → (id → instance), begun outside any Fiber */
     private array $instances = [];
 
+    /** @var array<string, int> id → times it was forgotten, so that the one being built meanwhile is not kept */
+    private array $forgotten = [];
+
     /** @var \WeakMap<object, self>|null The scopes that each Fiber began. */
     private ?\WeakMap $fibers = null;
 
@@ -111,10 +114,11 @@ final class ScopeRegistry
             return $owner->instances[$scope][$id];
         }
 
+        $forgotten = $owner->forgotten[$id] ?? 0;
         $instance = $factory();
 
-        // The factory may have ended the scope, or suspended while another Fiber built the same instance.
-        if (! isset($owner->instances[$scope])) {
+        // The factory may have ended the scope, replaced the id, or suspended while another Fiber built the same instance.
+        if (! isset($owner->instances[$scope]) || $forgotten !== ($owner->forgotten[$id] ?? 0)) {
             return $instance;
         }
 
@@ -124,6 +128,8 @@ final class ScopeRegistry
     /** Drops the cached instance of $id from every scope. */
     public function forget(string $id): void
     {
+        $this->forgotten[$id] = ($this->forgotten[$id] ?? 0) + 1;
+
         foreach (array_keys($this->instances) as $scope) {
             unset($this->instances[$scope][$id]);
         }

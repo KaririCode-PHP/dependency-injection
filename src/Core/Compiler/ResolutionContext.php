@@ -17,7 +17,8 @@ use KaririCode\DependencyInjection\Exception\NotFoundException;
  * ones in the container's own array. In an asking context every dependency
  * goes through Container::get(), which has something to add to each one: an
  * event, a decorator or a value registered at run time, or the rules for
- * Fibers (ADR-013).
+ * Fibers (ADR-013). A direct context starts to ask when a service changes the
+ * container while a graph is under construction.
  *
  * Preconditions: built by Container only.
  *
@@ -52,7 +53,7 @@ final class ResolutionContext
         private readonly \WeakReference $container,
         private readonly ScopeRegistry $scopes,
         private readonly InstanceBuilder $builder,
-        public readonly bool $direct,
+        public private(set) bool $direct,
     ) {}
 
     /** @param array<string, mixed> $shared The container's own array, by reference. */
@@ -64,13 +65,32 @@ final class ResolutionContext
         return $context;
     }
 
-    /** @param array<string, mixed> $shared The container's own array, by reference. */
-    public static function asking(Container $container, InstanceBuilder $builder, array &$shared): self
+    /**
+     * @param array<string, mixed> $shared   The container's own array, by reference.
+     * @param array<string, true>  $replaced Ids whose compiled definition no longer counts, by reference.
+     */
+    public static function asking(Container $container, InstanceBuilder $builder, array &$shared, array &$replaced): self
     {
-        $context = new self(container: \WeakReference::create($container), scopes: $container->scopes, builder: $builder, direct: false);
-        $context->shared = new AskedServices($context, $shared);
+        $owner = \WeakReference::create($container);
+        $context = new self(container: $owner, scopes: $container->scopes, builder: $builder, direct: false);
+        $context->shared = new AskedServices(container: $owner, shared: $shared, replaced: $replaced, builder: $builder);
 
         return $context;
+    }
+
+    /**
+     * The generated methods that are running hold this context: what they
+     * have still to build asks the container from here on, and what they are
+     * building is finished as it was begun.
+     *
+     * @param array<string, mixed> $shared   The container's own array, by reference.
+     * @param array<string, true>  $replaced Ids whose compiled definition no longer counts, by reference.
+     */
+    public function ask(array &$shared, array &$replaced): void
+    {
+        $asked = new AskedServices(container: $this->container, shared: $shared, replaced: $replaced);
+        $this->direct = false;
+        $this->shared = &$asked;
     }
 
     public function get(string $id): mixed
@@ -116,6 +136,12 @@ final class ResolutionContext
     public function autowire(string $class): object
     {
         return $this->builder->build($class, $this->owner());
+    }
+
+    /** Two containers may share one object of compiled definitions; their contexts tell them apart. */
+    public function serves(Container $container): bool
+    {
+        return $this->container->get() === $container;
     }
 
     private function owner(): Container

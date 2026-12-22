@@ -34,6 +34,7 @@ use KaririCode\DependencyInjection\Tests\Support\Resolve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Compiled services build each other without the container, unless the
@@ -325,28 +326,45 @@ final class DirectResolutionTest extends TestCase
         self::assertSame($logger, $container->get(LoggerInterface::class));
     }
 
+    /** @return iterable<string, array{\Closure(): Container}> */
+    public static function discarded(): iterable
+    {
+        yield 'compiled services build each other' => [static fn(): Container => self::report()];
+        yield 'the container takes part from the start' => [static fn(): Container => self::report(new RecordingDispatcher())];
+        yield 'the container takes part after a change' => [static function (): Container {
+            $container = self::report();
+            $container->decorate(LoggerInterface::class, CachingLogger::class);
+
+            return $container;
+        }];
+    }
+
+    /** @param \Closure(): Container $boot */
     #[Test]
-    public function aDiscardedContainerIsFreedAtOnce(): void
+    #[DataProvider('discarded')]
+    public function aDiscardedContainerIsFreedAtOnceWithItsServices(\Closure $boot): void
     {
         gc_disable();
 
         try {
-            $container = self::report();
+            $container = $boot();
+            $service = \WeakReference::create(Resolve::typed($container, LoggerInterface::class));
             $container->get(ReadonlyReport::class);
             $reference = \WeakReference::create($container);
             unset($container);
 
             self::assertNull($reference->get());
+            self::assertNull($service->get());
         } finally {
             gc_enable();
         }
     }
 
-    private static function report(): Container
+    private static function report(?EventDispatcherInterface $events = null): Container
     {
         return Compile::container(static function (Container $c): void {
             $c->singleton(LoggerInterface::class, FileLogger::class);
             $c->bind(ReadonlyReport::class);
-        });
+        }, $events);
     }
 }
