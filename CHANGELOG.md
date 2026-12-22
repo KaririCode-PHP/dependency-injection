@@ -4,6 +4,23 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.3.1] — 2026-12-22
+
+### Fixed
+
+- **A compiled container refuses a cycle where a constructor or a factory
+  closes it.** One that asked only once for a service under construction above
+  it, or for another that needs it, had the service built twice, side effects
+  included. It raises 3150, with the chain that the container gives when it is
+  not compiled (ADR-013). 5.2.0, 5.2.1 and 5.3.0 have the defect.
+- The chain of a cycle names an alias once, and then what it stands for, when
+  the container takes part in the builds.
+
+Update without compiling again: the correction is in the package. Then compile
+again, because the generated code now tells which services need one that asks
+for something at run time. Without it, what factories and constructors ask the
+container for takes longer.
+
 ## [5.3.0] — 2026-12-22
 
 ### Changed
