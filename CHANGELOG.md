@@ -4,6 +4,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.3.2] — 2026-12-23
+
 ### Fixed
 
 - **A compiled container applies a decorator added while its service is being
