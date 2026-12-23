@@ -124,6 +124,9 @@ final class Container implements BindableContainer, ContainerInterface
     /** @var array<string, true> ids that a value or a binding given at run time took from the compiled definitions */
     private array $replaced = [];
 
+    /** True while the compiled definitions register again the decorators that were validated when compiling. */
+    private bool $restoring = false;
+
     private bool $booted = false;
 
     public function __construct(
@@ -138,7 +141,9 @@ final class Container implements BindableContainer, ContainerInterface
     {
         $container = new self($events);
         $container->compiled = $compiled;
+        $container->restoring = true;
         $compiled->configure($container);
+        $container->restoring = false;
 
         if ($compiled instanceof CompiledBindings && ! $events instanceof EventDispatcherInterface) {
             $container->direct = ResolutionContext::direct(container: $container, builder: $container->builder, shared: $container->singletons);
@@ -306,7 +311,15 @@ final class Container implements BindableContainer, ContainerInterface
     /** Wraps $serviceId with $decoratorClass (higher priority = outer). */
     public function decorate(string $serviceId, string $decoratorClass, int $priority = 0): void
     {
-        $this->builder()->decorators()->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
+        $decorators = $this->builder()->decorators();
+
+        if ($this->restoring) {
+            $decorators->restore(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
+
+            return;
+        }
+
+        $decorators->register(serviceId: $serviceId, decoratorClass: $decoratorClass, priority: $priority);
         $this->takePart();
     }
 
@@ -597,9 +610,13 @@ final class Container implements BindableContainer, ContainerInterface
         }
     }
 
+    /**
+     * has() is asked first because binding() has a branch for each compiled
+     * service, and PHP prepares all of them when a request first calls it.
+     */
     private function compiledBinding(string $id): ?Binding
     {
-        return $this->compiled instanceof CompiledBindings ? $this->compiled->binding($id) : null;
+        return $this->compiled instanceof CompiledBindings && $this->compiled->has($id) ? $this->compiled->binding($id) : null;
     }
 
     /**

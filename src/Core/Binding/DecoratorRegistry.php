@@ -7,7 +7,9 @@ namespace KaririCode\DependencyInjection\Core\Binding;
 use KaririCode\DependencyInjection\Exception\BindingException;
 
 /**
- * Decorator chains per service id, validated at registration.
+ * Decorator chains per service id, validated at registration. Those of a
+ * compiled container were validated when compiling, so their classes are not
+ * loaded until something uses the chain.
  *
  * Preconditions: a decorator is an instantiable class whose first constructor
  * parameter receives the decorated instance (3106 otherwise). Chains apply in
@@ -17,13 +19,14 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  * Thread-safety: written during boot, read afterwards; the sorted chain is
  * cached until the next registration.
  *
- * Side effects: register() and freeze() change the registry.
+ * Side effects: register(), restore() and freeze() change the registry.
  *
  * Example:
  *
  *     $registry->register(LoggerInterface::class, TimestampLogger::class, 20);
  *
- * References: Gamma et al., Design Patterns (1994), Decorator; ADR-002.
+ * References: Gamma et al., Design Patterns (1994), Decorator; ADR-002,
+ * ADR-015.
  *
  * @since 4.0.0
  *
@@ -33,6 +36,9 @@ final class DecoratorRegistry
 {
     /** @var array<string, list<array{class: class-string, priority: int, parameter: string}>> */
     private array $chains = [];
+
+    /** @var array<string, list<array{string, int}>> Class and priority of the decorators that were compiled. */
+    private array $restored = [];
 
     /** @var array<string, list<array{class: class-string, priority: int, parameter: string}>> */
     private array $sorted = [];
@@ -45,19 +51,26 @@ final class DecoratorRegistry
             throw BindingException::decoratorAfterFreeze($decoratorClass, $serviceId);
         }
 
-        $class = $this->validate($decoratorClass);
-
-        $this->chains[$serviceId][] = [
-            'class' => $class,
-            'priority' => $priority,
-            'parameter' => $this->innerParameter($class),
-        ];
+        $this->chains[$serviceId][] = $this->validated($decoratorClass, $priority);
         unset($this->sorted[$serviceId]);
+    }
+
+    /**
+     * Registers again a decorator that was validated when compiling. It comes
+     * before those of register(), and its class is loaded when it is used.
+     *
+     * @internal
+     *
+     * @since 5.3.3
+     */
+    public function restore(string $serviceId, string $decoratorClass, int $priority): void
+    {
+        $this->restored[$serviceId][] = [$decoratorClass, $priority];
     }
 
     public function has(string $serviceId): bool
     {
-        return isset($this->chains[$serviceId]);
+        return isset($this->chains[$serviceId]) || isset($this->restored[$serviceId]);
     }
 
     /**
@@ -69,7 +82,7 @@ final class DecoratorRegistry
             return $this->sorted[$serviceId];
         }
 
-        $chain = $this->chains[$serviceId] ?? [];
+        $chain = $this->chain($serviceId);
         usort($chain, static fn(array $a, array $b): int => $a['priority'] <=> $b['priority']);
 
         return $this->sorted[$serviceId] = $chain;
@@ -78,7 +91,13 @@ final class DecoratorRegistry
     /** @return array<string, list<array{class: class-string, priority: int, parameter: string}>> */
     public function all(): array
     {
-        return $this->chains;
+        $all = [];
+
+        foreach (array_map(\strval(...), array_keys($this->restored + $this->chains)) as $serviceId) {
+            $all[$serviceId] = $this->chain($serviceId);
+        }
+
+        return $all;
     }
 
     public function freeze(): void
@@ -93,8 +112,16 @@ final class DecoratorRegistry
 
     // ── Internals ────────────────────────────────────────────────────────
 
-    /** @return class-string */
-    private function validate(string $decoratorClass): string
+    /** @return list<array{class: class-string, priority: int, parameter: string}> In the order of registration. */
+    private function chain(string $serviceId): array
+    {
+        $restored = array_map(fn(array $decorator): array => $this->validated(...$decorator), $this->restored[$serviceId] ?? []);
+
+        return [...$restored, ...$this->chains[$serviceId] ?? []];
+    }
+
+    /** @return array{class: class-string, priority: int, parameter: string} */
+    private function validated(string $decoratorClass, int $priority): array
     {
         if (! class_exists($decoratorClass)) {
             throw BindingException::decoratorNotFound($decoratorClass);
@@ -104,7 +131,7 @@ final class DecoratorRegistry
             throw BindingException::decoratorNotInstantiable($decoratorClass);
         }
 
-        return $decoratorClass;
+        return ['class' => $decoratorClass, 'priority' => $priority, 'parameter' => $this->innerParameter($decoratorClass)];
     }
 
     /** @param class-string $decoratorClass */

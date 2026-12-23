@@ -4,6 +4,14 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- **A large application that is compiled boots faster** (ADR-015). Registering a
+  factory no longer costs more the more services there are: with 3,000 of them
+  a request boots with 64% fewer instructions. The class of a decorator is
+  loaded when it is used and no longer at each boot: with 50 of them, 70%
+  fewer. There is no need to compile again.
+
 ## [5.3.2] — 2026-12-23
 
 ### Fixed

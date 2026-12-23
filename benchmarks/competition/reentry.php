@@ -25,6 +25,7 @@ use Psr\Container\ContainerInterface;
 
 require (getenv('KDI_PACKAGE') ?: dirname(__DIR__, 2)) . '/vendor/autoload.php';
 require __DIR__ . '/graph.php';
+require __DIR__ . '/valgrind.php';
 
 const SCENARIOS = [
     'no constructor takes the container' => [0, 'ask'],
@@ -96,28 +97,10 @@ function serve(int $takers, string $body, int $requests): void
     }
 }
 
-/** @return resource The output of a process that serves the requests while Valgrind counts. */
-function counting(int $takers, string $body, int $requests)
+/** @return resource */
+function serving(int $takers, string $body, int $requests)
 {
-    $command = [
-        'valgrind', '--tool=cachegrind', '--cache-sim=no', '--cachegrind-out-file=/dev/null',
-        PHP_BINARY, '-d', 'pcov.enabled=0', '-d', 'opcache.enable_cli=1', '-d', 'opcache.jit=disable', '-d', 'opcache.file_update_protection=0', '-d', 'opcache.validate_timestamps=0',
-        __FILE__, (string) $takers, $body, (string) $requests,
-    ];
-
-    return popen(implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1', 'r') ?: throw new \RuntimeException('Valgrind did not start.');
-}
-
-/** @param resource $process */
-function counted($process): int
-{
-    $output = (string) stream_get_contents($process);
-
-    if (pclose($process) !== 0 || preg_match('/I\s+refs:\s+([\d,]+)/', $output, $found) !== 1) {
-        throw new \RuntimeException("Valgrind did not count:\n{$output}");
-    }
-
-    return (int) str_replace(',', '', $found[1]);
+    return counting([PHP_BINARY, __FILE__, (string) $takers, $body, (string) $requests]);
 }
 
 graph(application());
@@ -128,7 +111,7 @@ if ($argc === 4) {
     return;
 }
 
-$processes = array_map(static fn(array $scenario): array => [counting(...[...$scenario, 10]), counting(...[...$scenario, 30])], SCENARIOS);
+$processes = array_map(static fn(array $scenario): array => [serving(...[...$scenario, 10]), serving(...[...$scenario, 30])], SCENARIOS);
 
 foreach ($processes as $name => [$few, $many]) {
     printf("%-36s %11s\n", $name, number_format((counted($many) - counted($few)) / 20));

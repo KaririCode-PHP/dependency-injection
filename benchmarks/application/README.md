@@ -6,58 +6,72 @@ served by PHP-FPM on PHP 8.4 and 8.5. Only the container changes.
 [../competition](../competition/README.md) isolates single operations of the
 containers. This one says what a request of an application gains or loses.
 
-## Results of 2026-12-22
+## Results of 2026-12-23
 
-KaririCode 5.3.1 on eight machines of GitHub, three rounds on each, PHP 8.4.29.
-[Every table](results/2026-12-22-5.3.1/report.md), the raw data beside it, and
-[the run](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51164079671)
+The code that follows 5.3.2, on eight machines of GitHub, three rounds on each,
+PHP 8.4.29. [Every table](results/2026-12-23-after-5.3.2/report.md), where 5.3.2
+is `kariricode@65a43e7`, the raw data beside it, and
+[the run](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51357692112)
 that made them.
 
 | Container | Boot | Resolution | P50 | P95 | P99 | Requests/s | Peak memory | OPcache | First request |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Wired by hand | 15 µs | 220 µs | 535 µs | 642 µs | 698 µs | 2,794 | 380 KB | 6 KB | 7.8 ms |
-| Symfony 8.2.2 | 26 µs | 232 µs | 559 µs | 679 µs | 736 µs | 2,666 | 385 KB | 531 KB | 14.7 ms |
-| KaririCode 5.3.0 | 46 µs | 248 µs | 600 µs | 715 µs | 786 µs | 2,522 | 390 KB | 1,134 KB | 22.7 ms |
-| Nette 3.2.9 | 32 µs | 258 µs | 594 µs | 715 µs | 763 µs | 2,513 | 401 KB | 458 KB | 13.4 ms |
-| PHP-DI 7.1.2 | 42 µs | 261 µs | 607 µs | 720 µs | 769 µs | 2,486 | 389 KB | 971 KB | 19.0 ms |
-| **KaririCode 5.3.1** | 47 µs | 291 µs | 647 µs | 762 µs | 817 µs | 2,344 | 431 KB | 1,201 KB | 23.6 ms |
-| Laravel 13.48.0 | 120 µs | 384 µs | 826 µs | 1,007 µs | 1,069 µs | 1,758 | 746 KB | 265 KB | 13.3 ms |
+| Wired by hand | 15 µs | 181 µs | 441 µs | 530 µs | 571 µs | 3,708 | 380 KB | 6 KB | 6.5 ms |
+| Symfony 8.2.2 | 26 µs | 194 µs | 470 µs | 563 µs | 605 µs | 3,564 | 385 KB | 531 KB | 12.7 ms |
+| Nette 3.2.9 | 32 µs | 219 µs | 506 µs | 609 µs | 650 µs | 3,350 | 401 KB | 458 KB | 11.4 ms |
+| PHP-DI 7.1.2 | 42 µs | 230 µs | 529 µs | 625 µs | 668 µs | 3,264 | 389 KB | 971 KB | 16.2 ms |
+| **KaririCode, after 5.3.2** | 42 µs | 224 µs | 525 µs | 621 µs | 664 µs | 3,261 | 390 KB | 1,234 KB | 21.5 ms |
+| KaririCode 5.3.0 | 47 µs | 215 µs | 520 µs | 617 µs | 664 µs | 3,252 | 390 KB | 1,134 KB | 19.9 ms |
+| KaririCode 5.3.2 | 48 µs | 224 µs | 529 µs | 625 µs | 667 µs | 3,241 | 390 KB | 1,228 KB | 21.5 ms |
+| KaririCode 5.3.1 | 49 µs | 258 µs | 570 µs | 666 µs | 708 µs | 3,034 | 431 KB | 1,201 KB | 21.0 ms |
+| Laravel 13.48.0 | 115 µs | 335 µs | 728 µs | 879 µs | 926 µs | 2,391 | 746 KB | 265 KB | 11.3 ms |
 
-What each differs from KaririCode 5.3.1 by, with the interval of 95% confidence:
+What each differs from the first KaririCode by, with the interval of 95%
+confidence:
 
 | Container | Boot and resolution | P50 | Requests/s |
 |---|---:|---:|---:|
-| Wired by hand | −30.3% (−32.8 to −27.7) | −17.3% (−18.9 to −15.7) | +19.2% (+13.9 to +24.7) |
-| Symfony | −23.8% (−25.6 to −22.0) | −13.6% (−14.6 to −12.5) | +13.7% (+9.3 to +18.4) |
-| Nette | −14.3% (−16.0 to −12.6) | −8.2% (−9.3 to −7.1) | +7.2% (+5.1 to +9.4) |
-| KaririCode 5.3.0 | −13.1% (−14.0 to −12.2) | −7.3% (−7.8 to −6.8) | +7.6% (+6.1 to +9.2) |
-| PHP-DI | −10.5% (−11.4 to −9.7) | −6.2% (−6.7 to −5.7) | +6.1% (+4.8 to +7.4) |
-| KaririCode 5.3.1, a second time | +0.2% (−0.4 to +0.7) | +0.2% (−0.4 to +0.7) | −0.3% (−0.7 to +0.2) |
-| Laravel | +49.0% (+43.2 to +55.1) | +27.6% (+24.7 to +30.6) | −25.0% (−25.7 to −24.2) |
+| Wired by hand | −26.6% (−30.8 to −22.2) | −16.1% (−19.4 to −12.6) | +13.7% (+9.6 to +17.9) |
+| Symfony | −17.5% (−20.2 to −14.6) | −10.5% (−12.7 to −8.3) | +9.3% (+6.6 to +12.0) |
+| Nette | −5.8% (−8.4 to −3.2) | −3.6% (−5.2 to −2.0) | +2.7% (+0.8 to +4.6) |
+| KaririCode 5.3.0 | −1.7% (−2.1 to −1.3) | −0.9% (−1.3 to −0.4) | −0.3% (−3.4 to +3.0) |
+| PHP-DI | +1.9% (+0.8 to +3.0) | +0.7% (−0.2 to +1.5) | +0.1% (−0.6 to +0.7) |
+| KaririCode 5.3.2 | +1.9% (+1.3 to +2.5) | +0.8% (+0.5 to +1.2) | −0.6% (−1.3 to +0.0) |
+| KaririCode 5.3.1 | +15.0% (+13.2 to +16.8) | +8.6% (+7.2 to +10.1) | −7.0% (−8.7 to −5.2) |
+| Laravel | +69.0% (+66.2 to +71.8) | +38.7% (+37.3 to +40.2) | −26.7% (−28.6 to −24.7) |
 
 ## What they say
 
-- **In this application 5.3.1 is behind Symfony, Nette, PHP-DI and 5.3.0**, and
-  ahead of Laravel. One constructor makes the difference to 5.3.0: the pipeline
-  asks the container for its five middlewares, and at each question 5.3.1 reads
-  the call stack to refuse a cycle
+- **5.3.2 took back what 5.3.1 had cost.** The constructor of the pipeline asks
+  the container for its five middlewares. At each question 5.3.1 read the call
+  stack to refuse a cycle; since 5.3.2 the generated code says who asks
   ([ADR-013](../../docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
-  It is 211,000 instructions in a request of 1.45 million, and the subject of
-  [#21](https://github.com/KaririCode-PHP/dependency-injection/issues/21).
-- **What is left without it, in 5.3.0, is the boot**: 20 µs more than Symfony's.
-  The resolution takes 7% more than in Symfony, and less than in the others.
-- **Most of a request is the application.** Wired by hand it takes 535 µs of the
-  647, so no container can make this request more than 17% faster.
-- **PHP 8.5.14 and 8.4.29 are level**: 1.2% at most in the container, and 1% in
+  Of the 211,000 instructions of a request that 5.3.1 added, 25,000 are left.
+- **What 5.3.1 and 5.3.2 corrected costs 10 µs of a request**, 4% of what the
+  container takes in 5.3.0, which builds a service twice when such a
+  constructor closes a cycle.
+- **The boot after 5.3.2 is 11% shorter**, with two factories, one decorator and
+  288 compiled services
+  ([ADR-015](../../docs/adr/ADR-015-compiled-services-are-built-in-place.md)).
+  [A larger application](../competition/README.md#the-boot-of-a-larger-application)
+  gains more.
+- **It is level with PHP-DI, and behind Nette and Symfony.** Symfony takes 17 µs
+  less to boot and 30 µs less to resolve.
+- **Most of a request is the application.** Wired by hand it takes 441 µs of the
+  525, so no container can make this request more than 16% faster.
+- **PHP 8.5.14 and 8.4.29 are level**: 2% at most, in the container and in
   requests per second.
 - **The processor decides how large a difference is, and not who is ahead.**
-  Symfony serves 8% more requests than 5.3.1 on an EPYC 9V74, 18% on an EPYC
-  7763 and 20% on a Xeon 6973P-C. One model gives the same within three points
-  on every machine and in every run. Compare what was measured in one round.
-- **KaririCode keeps the most in OPcache**, twice what Symfony does, and its first
+  Symfony serves 4% more requests on an EPYC 9V74, and 10% more on an EPYC 7763
+  and on a Xeon 6975P-C. One model gives the same within two points in every
+  run. Compare what was measured in one round.
+- **KaririCode keeps the most in OPcache**, over twice what Symfony does, and its first
   request, which finds OPcache empty, takes 9 ms more than Symfony's.
-- [../competition](../competition/README.md) shows none of the first point: in its
-  graphs no constructor asks the container.
+
+[The results of 2026-12-22](results/2026-12-22-5.3.1/report.md) are those of
+5.3.1, on other machines. In them the checkout and `v5.3.1` have the same code
+and are measured as if they were two packages: they differ by 0.2% in the
+container and by 0.3% in requests per second, which is the noise.
 
 ## What runs
 
@@ -86,7 +100,7 @@ more, which stand for the rest of the application and which no request uses.
 |---|---|
 | `by-hand` | no package: the application alone, which is the floor |
 | `kariricode` | the code of this checkout, compiled |
-| `kariricode@TAG` | the code of that release |
+| `kariricode@TAG` | the code of that release, or of that commit |
 | `symfony`, `nette`, `php-di` | compiled |
 | `laravel` | registers the services in each request, because it does not compile |
 
@@ -114,8 +128,6 @@ are refusals: a bad key, body, product or path.
 - A value is the geometric mean of the rounds, so what two containers differ by
   is the mean of their ratios inside each round. The interval counts each
   machine once, because the rounds of one machine are alike.
-- `kariricode` and the release with the same code are measured as if they were
-  two packages. What they differ by is the noise.
 - Valgrind counts the instructions that PHP-FPM executes for one request, which
   no other program on the machine changes.
 
