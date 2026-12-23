@@ -11,7 +11,8 @@ declare(strict_types=1);
 
 $finder = PhpCsFixer\Finder::create()
     ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/benchmarks'])
-    ->exclude('competition/vendor');
+    ->exclude(['competition/vendor', 'application/build', 'application/packages'])
+    ->notPath('~^application/engines/([^/]+/(vendor|build)|kariricode@[^/]+)/~');
 
 return new PhpCsFixer\Config()
     ->setRiskyAllowed(true)

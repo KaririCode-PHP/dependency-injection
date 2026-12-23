@@ -1,0 +1,21 @@
+{
+    "name": "kariricode/benchmark-application-php-di",
+    "description": "The application of benchmarks/application on php-di",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "php-di/php-di": "7.1.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": ["../../app/", "../../build/modules/"]
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

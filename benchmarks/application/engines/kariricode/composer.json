@@ -1,0 +1,21 @@
+{
+    "name": "kariricode/benchmark-application-kariricode",
+    "description": "The application of benchmarks/application on kariricode",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "kariricode/dependency-injection": "5.3.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": ["../../app/", "../../build/modules/"]
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

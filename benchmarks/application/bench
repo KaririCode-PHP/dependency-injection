@@ -1,0 +1,63 @@
+#!/bin/sh
+# The real application on every container, on PHP 8.4 and 8.5. It needs Docker and git.
+#
+#   ./bench build [TAG...]             makes both images, with the code of this checkout and of each released TAG
+#   ./bench run DIR [ROUNDS] [FIRST]   appends to DIR/raw.jsonl what each engine took, alternating the version of PHP
+#   ./bench count DIR                  writes to DIR/instructions.jsonl the instructions of one request, by Valgrind
+#   php src/report.php DIR             prints the tables of DIR
+#
+# WORKER_CPUS and CLIENT_CPUS, such as 2,3 and 1, keep PHP-FPM and its client on processors of their own.
+set -eu
+cd "$(dirname "$0")"
+command=$1
+shift
+
+in_php() {
+    version=$1
+    shift
+    docker run --rm --tmpfs /tmp:mode=1777 --user "$(id -u):$(id -g)" --env BENCH_MACHINE --env WORKER_CPUS --env CLIENT_CPUS --env COUNTERS "kariricode-bench:$version" php "$@"
+}
+
+case $command in
+    build)
+        rm -rf packages
+        mkdir -p packages/checkout
+        cp -R ../../src packages/checkout/src
+
+        for tag in "$@"; do
+            mkdir -p "packages/$tag"
+            git -C ../.. archive "$tag" src | tar -x -C "packages/$tag"
+        done
+
+        for version in 8.4 8.5; do
+            docker build --build-arg "PHP=$version" --tag "kariricode-bench:$version" .
+        done
+        ;;
+    run)
+        mkdir -p "$1"
+        round=${3:-0}
+        end=$((round + ${2:-16}))
+
+        while [ "$round" -lt "$end" ]; do
+            # 8.4 8.5, 8.5 8.4, 8.4 8.5...: neither is always the first of the round.
+            if [ $((round % 2)) -eq 0 ]; then order='8.4 8.5'; else order='8.5 8.4'; fi
+
+            for version in $order; do
+                in_php "$version" src/measure.php "$round" >> "$1/raw.jsonl"
+            done
+
+            round=$((round + 1))
+        done
+        ;;
+    count)
+        mkdir -p "$1"
+
+        for version in 8.4 8.5; do
+            in_php "$version" src/count.php
+        done > "$1/instructions.jsonl"
+        ;;
+    *)
+        echo "$command is not one of build, run and count." >&2
+        exit 1
+        ;;
+esac

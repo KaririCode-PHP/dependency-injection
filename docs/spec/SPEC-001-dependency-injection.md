@@ -292,7 +292,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Transient, no dependencies | 0.40–0.41 → 0.19 µs (2.1–2.2×) | 0.31 → 0.16 µs (2.0×) |
 | Lazy ghost (uninitialised) | 0.66–0.70 → 0.50–0.53 µs (1.3×) | 0.46 → 0.44 µs (1.0×) |
 
-`benchmarks/competition` measures the same graph in Symfony, PHP-DI, Nette, Laravel, League and Pimple; its README has the results and the protocol. Events cost nothing without a dispatcher (ADR-006), and a container with one uses the asking context of ADR-013.
+`benchmarks/competition` measures the same graph in Symfony, PHP-DI, Nette, Laravel, League and Pimple; its README has the results and the protocol. `benchmarks/application` serves one application with each container under PHP-FPM, on PHP 8.4 and 8.5: boot, resolution, P50, P95, P99, requests per second and memory. Events cost nothing without a dispatcher (ADR-006), and a container with one uses the asking context of ADR-013.
 
 ---
 

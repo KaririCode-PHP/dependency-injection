@@ -1,0 +1,21 @@
+{
+    "name": "kariricode/benchmark-application-laravel",
+    "description": "The application of benchmarks/application on laravel",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "illuminate/container": "13.48.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": ["../../app/", "../../build/modules/"]
+        }
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

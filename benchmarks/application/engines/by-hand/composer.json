@@ -1,0 +1,26 @@
+{
+    "name": "kariricode/benchmark-application-by-hand",
+    "description": "The application of benchmarks/application on by-hand",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bench\\": "../../src/",
+            "Shop\\": [
+                "../../app/",
+                "../../build/modules/"
+            ]
+        },
+        "classmap": [
+            "ByHand.php"
+        ]
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}
