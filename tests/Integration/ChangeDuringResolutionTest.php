@@ -33,8 +33,10 @@ use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hook;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Hooked;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\HookedThroughLocator;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\LateGraph;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\MailedGraph;
+use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\ReadsContainer;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Wrapped;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
@@ -458,14 +460,27 @@ final class ChangeDuringResolutionTest extends TestCase
         }
     }
 
-    /** @return iterable<string, array{bool, string, list<string>}> */
-    public static function cyclesClosedOnce(): iterable
+    /**
+     * The compiler sees that a constructor takes the container, and not that it takes something that has it.
+     *
+     * @return iterable<string, array{bool, class-string<Hooked>}>
+     */
+    public static function constructors(): iterable
     {
         foreach (self::modes() as $mode => [$compiled]) {
-            yield "{$mode}, by the first service" => [$compiled, 'first', ['first', 'middle', Hooked::class, 'first']];
-            yield "{$mode}, by one below it" => [$compiled, 'middle', ['first', 'middle', Hooked::class, 'middle']];
-            yield "{$mode}, by the one that asks" => [$compiled, Hooked::class, ['first', 'middle', Hooked::class, Hooked::class]];
-            yield "{$mode}, by another that needs it" => [$compiled, Graph::class, ['first', 'middle', Hooked::class, Graph::class, Hooked::class]];
+            yield "{$mode}, with the container" => [$compiled, Hooked::class];
+            yield "{$mode}, with a locator" => [$compiled, HookedThroughLocator::class];
+        }
+    }
+
+    /** @return iterable<string, array{bool, class-string<Hooked>, string, list<string>}> */
+    public static function cyclesClosedOnce(): iterable
+    {
+        foreach (self::constructors() as $constructor => [$compiled, $hooked]) {
+            yield "{$constructor}, by the first service" => [$compiled, $hooked, 'first', ['first', 'middle', Hooked::class, 'first']];
+            yield "{$constructor}, by one below it" => [$compiled, $hooked, 'middle', ['first', 'middle', Hooked::class, 'middle']];
+            yield "{$constructor}, by the one that asks" => [$compiled, $hooked, Hooked::class, ['first', 'middle', Hooked::class, Hooked::class]];
+            yield "{$constructor}, by another that needs it" => [$compiled, $hooked, Graph::class, ['first', 'middle', Hooked::class, Graph::class, Hooked::class]];
         }
     }
 
@@ -473,18 +488,19 @@ final class ChangeDuringResolutionTest extends TestCase
      * A constructor that asks only once does not come round again, so a
      * cycle that is not refused where it closes builds a service twice.
      *
-     * @param list<string> $chain
+     * @param class-string<Hooked> $hooked
+     * @param list<string>         $chain
      */
     #[Test]
     #[DataProvider('cyclesClosedOnce')]
-    public function aCycleClosedOnceIsRefusedWhereItCloses(bool $compiled, string $asked, array $chain): void
+    public function aCycleClosedOnceIsRefusedWhereItCloses(bool $compiled, string $hooked, string $asked, array $chain): void
     {
         $times = 0;
         $container = self::container($compiled, static function (Container $c) use ($asked, &$times): void {
             if (0 === $times++) {
                 $c->get($asked);
             }
-        }, self::configureThree(...));
+        }, self::configureThree($hooked));
 
         try {
             $container->get('first');
@@ -581,10 +597,47 @@ final class ChangeDuringResolutionTest extends TestCase
         }
     }
 
-    /** A constructor that survives a refusal is still under construction. */
+    /**
+     * The first constructor waits for the second, so it is under construction for what the second asks for too.
+     *
+     * @param class-string<Hooked> $hooked
+     */
     #[Test]
-    #[DataProvider('modes')]
-    public function aConstructorThatGoesOnIsRefusedAgain(bool $compiled): void
+    #[DataProvider('constructors')]
+    public function aCycleThroughTwoConstructorsIsRefusedWhereItCloses(bool $compiled, string $hooked): void
+    {
+        $times = 0;
+        $container = self::container($compiled, static function (Container $c) use (&$times): void {
+            match (++$times) {
+                1 => $c->get(After::class),
+                2 => $c->get('again'),
+                default => null,
+            };
+        }, static function (Container $c) use ($hooked): void {
+            $c->singleton(LoggerInterface::class, HookedLogger::class);
+            $c->singleton('outer', $hooked);
+            $c->singleton('again', 'outer');
+            $c->singleton(After::class);
+        });
+
+        try {
+            $container->get('outer');
+            self::fail('The cycle must be found.');
+        } catch (CircularDependencyException $exception) {
+            self::assertSame(['outer', After::class, LoggerInterface::class, 'again', 'outer'], $exception->chain);
+        }
+
+        self::assertSame(2, $times);
+    }
+
+    /**
+     * A constructor that survives a refusal is still under construction.
+     *
+     * @param class-string<Hooked> $hooked
+     */
+    #[Test]
+    #[DataProvider('constructors')]
+    public function aConstructorThatGoesOnIsRefusedAgain(bool $compiled, string $hooked): void
     {
         $refused = [];
         $container = self::container($compiled, static function (Container $c) use (&$refused): void {
@@ -595,7 +648,7 @@ final class ChangeDuringResolutionTest extends TestCase
                     $refused[] = [$id, $exception->getCode()];
                 }
             }
-        }, self::configureThree(...));
+        }, self::configureThree($hooked));
 
         $container->get('first');
 
@@ -648,6 +701,90 @@ final class ChangeDuringResolutionTest extends TestCase
         } catch (CircularDependencyException) {
             self::assertSame($container->get(LateGraph::class), $container->get(LateGraph::class));
         }
+    }
+
+    /** One that fails does not say that it has ended, and the next may not say who it is. */
+    #[Test]
+    #[DataProvider('modes')]
+    public function aConstructorThatFailedIsNotTheOneThatAsksNext(bool $compiled): void
+    {
+        $times = 0;
+        $container = self::container($compiled, static function (Container $c) use (&$times): void {
+            if (1 === $times++) {
+                $c->get(Graph::class);
+            }
+        }, self::configureThree(HookedThroughLocator::class));
+
+        try {
+            $container->get(FailsAfterHook::class);
+            self::fail('The constructor fails.');
+        } catch (ContainerException) {
+            $this->expectException(CircularDependencyException::class);
+            $this->expectExceptionMessage(implode(' → ', [LateGraph::class, Hooked::class, Graph::class, Hooked::class]));
+
+            $container->get(LateGraph::class);
+        }
+    }
+
+    /** @return iterable<string, array{\Closure(Container, \Closure(Container): void): mixed, bool}> */
+    public static function askers(): iterable
+    {
+        yield 'a constructor that takes the container' => [
+            static fn(Container $c, \Closure $ask) => $c->instance(Hook::class, new Hook($ask)),
+            false,
+        ];
+        yield 'a constructor built by reflection' => [
+            static function (Container $c, \Closure $ask): void {
+                $c->instance(Hook::class, new Hook(static fn() => null));
+                $c->when(Hooked::class)->needs(Hook::class)->give(static fn(): Hook => new Hook($ask));
+            },
+            false,
+        ];
+        yield 'a factory' => [
+            static fn(Container $c, \Closure $ask) => $c->singleton(Hook::class, static function (Container $c) use ($ask): Hook {
+                $ask($c);
+
+                return new Hook(static fn() => null);
+            }),
+            false,
+        ];
+        yield 'a constructor that takes something that has the container' => [
+            static function (Container $c, \Closure $ask): void {
+                $c->instance(Hook::class, new Hook($ask));
+                $c->replace(Hooked::class, HookedThroughLocator::class);
+            },
+            true,
+        ];
+    }
+
+    /**
+     * To look for a cycle in the call stack costs more than to build ten services. Who says that it asks does not pay
+     * for it when what it asks for needs nothing that is under construction. The only sign of it is the reader.
+     *
+     * @param \Closure(Container, \Closure(Container): void): mixed $asker
+     */
+    #[Test]
+    #[DataProvider('askers')]
+    public function theCallStackIsReadOnlyWhenNobodySaidWhoAsks(\Closure $asker, bool $isRead): void
+    {
+        $asked = [];
+        $ask = static function (Container $c) use (&$asked): void {
+            if ([] === $asked) {
+                // The first one asks too, and has ended when the second question is made.
+                $asked = [$c->get(ReadsContainer::class), $c->get(After::class)];
+            }
+        };
+        $container = Compile::container(static function (Container $c) use ($asker, $ask): void {
+            self::configure($c);
+            $c->singleton(ReadsContainer::class);
+            $asker($c, $ask);
+        });
+        $asker($container, $ask);
+
+        $graph = Resolve::typed($container, LateGraph::class);
+
+        self::assertSame([$container->get(ReadsContainer::class), $graph->after], $asked);
+        self::assertSame($isRead, null !== new \ReflectionProperty($container, 'stack')->getValue($container));
     }
 
     #[Test]
@@ -708,11 +845,19 @@ final class ChangeDuringResolutionTest extends TestCase
         return Compile::definitions($source);
     }
 
-    private static function configureThree(Container $container): void
+    /**
+     * @param class-string<Hooked> $hooked
+     *
+     * @return \Closure(Container): void
+     */
+    private static function configureThree(string $hooked): \Closure
     {
-        self::configure($container);
-        $container->singleton('first', 'middle');
-        $container->singleton('middle', LateGraph::class);
+        return static function (Container $container) use ($hooked): void {
+            self::configure($container);
+            $container->replace(Hooked::class, $hooked);
+            $container->singleton('first', 'middle');
+            $container->singleton('middle', LateGraph::class);
+        };
     }
 
     /**

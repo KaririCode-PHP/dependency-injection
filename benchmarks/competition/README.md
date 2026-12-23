@@ -60,3 +60,26 @@ A dash is a lifetime the package does not have.
   reflection.
 - Differences under about 10% are within what two runs on this machine
   differ by. Compare columns, not runs.
+
+## A constructor that asks the container
+
+`reentry.php` serves the request of `application` when some of the
+constructors it runs take the container. It needs Valgrind and prints
+instructions, which nothing else on the machine changes.
+
+```bash
+php benchmarks/competition/reentry.php
+KDI_PACKAGE=../another-checkout php benchmarks/competition/reentry.php
+```
+
+| Instructions of one request, PHP 8.4.29 | 5.3.0 | 5.3.1 | 5.3.2 |
+|---|---:|---:|---:|
+| No constructor takes the container | 198,263 | 197,909 | 198,084 |
+| 5 take it and ask for a service | 226,125 | 431,534 | 258,297 |
+| 20 take it and ask for a service | 309,594 | 1,422,458 | 435,096 |
+| 20 take it and ask for nothing | 232,758 | 275,209 | 314,482 |
+
+PHP 8.5.14 gives the same within 1%. 5.3.0 has the lowest counts because it
+does not refuse the cycle that such a constructor may close: it builds a
+service twice
+([ADR-013](../../docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
