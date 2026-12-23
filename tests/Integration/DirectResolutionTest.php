@@ -9,6 +9,7 @@ use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
+use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
@@ -254,6 +255,42 @@ final class DirectResolutionTest extends TestCase
         self::assertSame($same->get(LoggerInterface::class), $same->get(LoggerInterface::class));
         self::assertInstanceOf(CustomLogger::class, Resolve::typed($other, ReadonlyReport::class)->logger);
         self::assertNotSame($other->get(LoggerInterface::class), $other->get(LoggerInterface::class));
+    }
+
+    /** Looking for a binding in the generated class costs more the more services were compiled. */
+    #[Test]
+    public function whatWasNotCompiledIsRegisteredWithoutLookingForItsBinding(): void
+    {
+        $definitions = $this->createMock(CompiledBindings::class);
+        $definitions->method('has')->willReturn(false);
+        $definitions->expects(self::never())->method('binding');
+        $container = Container::fromCompiled($definitions);
+
+        $container->singleton('given', static fn(): SimpleService => new SimpleService());
+        $container->replace('given', static fn(): FileLogger => new FileLogger());
+
+        self::assertInstanceOf(FileLogger::class, $container->get('given'));
+    }
+
+    /** They were validated when compiling, and most requests use few of them. */
+    #[Test]
+    public function decoratorsThatWereCompiledAreLoadedWhenTheyAreUsed(): void
+    {
+        $definitions = self::createStub(CompiledBindings::class);
+        $definitions->method('configure')->willReturnCallback(static fn(Container $c) => $c->decorate('given', 'Missing\\Decorator'));
+        $container = Container::fromCompiled($definitions);
+        $container->singleton('given', SimpleService::class);
+        $refused = [];
+
+        foreach ([static fn(): mixed => $container->get('given'), static fn() => $container->decorate('other', 'Missing\\Decorator')] as $use) {
+            try {
+                $use();
+            } catch (BindingException $exception) {
+                $refused[] = $exception->getCode();
+            }
+        }
+
+        self::assertSame([3106, 3106], $refused);
     }
 
     #[Test]

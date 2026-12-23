@@ -156,7 +156,7 @@ The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3
 | Class without a binding that a compiled service needs | a method of its own → `AUTOWIRED_MAP` |
 | Factory closure, pre-built object | not compiled → `RUNTIME_BINDINGS` |
 | Closure contextual binding | not compiled → `RUNTIME_CONTEXTUAL` |
-| Decorators | written around the service, and replayed in `configure()` for the asking context |
+| Decorators | written around the service, and replayed in `configure()` for the asking context, which loads the class of each one when it is used (ADR-015) |
 | Class-name contextual bindings | written as arguments, and replayed in `configure()` |
 | Tags | `TAG_MAP` |
 

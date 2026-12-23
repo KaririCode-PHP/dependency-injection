@@ -83,3 +83,27 @@ PHP 8.5.14 gives the same within 1%. 5.3.0 has the lowest counts because it
 does not refuse the cycle that such a constructor may close: it builds a
 service twice
 ([ADR-013](../../docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
+
+## The boot of a larger application
+
+`boot.php` counts the instructions of a request that boots the container,
+registers its factories and asks for nothing. It needs php-cgi, which starts
+each request anew, and Valgrind.
+
+```bash
+php benchmarks/competition/boot.php
+KDI_PACKAGE=../another-checkout php benchmarks/competition/boot.php
+```
+
+| Instructions of one boot, PHP 8.4.29 | 5.3.2 | After it |
+|---|---:|---:|
+| 300 services | 104,320 | 104,803 |
+| 3,000 services | 125,920 | 126,424 |
+| 300 services, a factory | 167,722 | 139,323 |
+| 3,000 services, a factory | 449,058 | 160,942 |
+| 300 services, a decorator | 127,399 | 116,189 |
+| 300 services, 50 decorators | 744,042 | 224,939 |
+| 300 services, 50 contextual bindings | 322,533 | 323,027 |
+
+[ADR-015](../../docs/adr/ADR-015-compiled-services-are-built-in-place.md) says
+what changed after 5.3.2.

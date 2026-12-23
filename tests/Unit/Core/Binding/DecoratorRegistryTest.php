@@ -41,6 +41,44 @@ final class DecoratorRegistryTest extends TestCase
         self::assertSame('inner', $registry->chainFor(LoggerInterface::class)[0]['parameter']);
     }
 
+    /** What was compiled comes first among equals, as it did when the container registered it. */
+    #[Test]
+    public function whatWasCompiledIsPartOfTheChain(): void
+    {
+        $registry = new DecoratorRegistry();
+        $registry->restore('7', TimestampLogger::class, 10);
+        $registry->restore('7', CachingLogger::class, 0);
+        $registry->restore(LoggerInterface::class, CachingLogger::class, 0);
+        self::assertSame([CachingLogger::class, TimestampLogger::class], array_column($registry->chainFor('7'), 'class'));
+
+        $registry->register('7', AuditLogger::class, 10);
+        $registry->register('other', AuditLogger::class);
+
+        self::assertSame([CachingLogger::class, TimestampLogger::class, AuditLogger::class], array_column($registry->chainFor('7'), 'class'));
+        self::assertSame(['inner', 'inner', 'inner'], array_column($registry->chainFor('7'), 'parameter'));
+        self::assertSame([true, true, false], [$registry->has('7'), $registry->has('other'), $registry->has('none')]);
+        self::assertSame([
+            7 => [TimestampLogger::class, CachingLogger::class, AuditLogger::class],
+            LoggerInterface::class => [CachingLogger::class],
+            'other' => [AuditLogger::class],
+        ], array_map(static fn(array $chain): array => array_column($chain, 'class'), $registry->all()));
+    }
+
+    /** The compiler validated it, so it is wrong only when its class was removed or changed afterwards. */
+    #[Test]
+    public function whatWasCompiledIsLoadedWhenItIsUsed(): void
+    {
+        $registry = new DecoratorRegistry();
+        $registry->restore(LoggerInterface::class, 'Missing\\Decorator', 0);
+
+        self::assertTrue($registry->has(LoggerInterface::class));
+        self::assertSame([], $registry->chainFor('none'));
+        $this->expectException(BindingException::class);
+        $this->expectExceptionCode(3106);
+
+        $registry->chainFor(LoggerInterface::class);
+    }
+
     #[Test]
     public function rejectsInvalidDecorators(): void
     {
