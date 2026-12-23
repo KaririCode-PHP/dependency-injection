@@ -98,7 +98,7 @@ final class InPlaceTest extends TestCase
                         $s['Before'] ??= new \Before(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
-                        $s['Hooked'] ??= new \Hooked($s['Container'] ?? $c->get('Container', "\x01", self::NEEDS), $s['Hook'] ?? $c->get('Hook', "\x01", self::NEEDS)),
+                        $s['Hooked'] ??= (null !== ($t = new \Hooked($s['Container'] ?? $c->get('Container', "\x01", self::NEEDS), $s['Hook'] ?? $c->get('Hook', "\x01", self::NEEDS))) && $c->direct ? $t : $c->finish('Hooked', $t)),
                         $s['After'] ??= new \After(
                             $s['LoggerInterface'] ??= new \FileLogger(),
                         ),
@@ -124,7 +124,7 @@ final class InPlaceTest extends TestCase
         });
 
         self::assertStringContainsString('($c->direct ? new \\' . Before::class . "(\n                new \\" . FileLogger::class . '(),', $code);
-        self::assertStringContainsString('($c->direct ? (null === ($t = new \\' . Hooked::class, $code);
+        self::assertStringContainsString('($c->direct ? (null !== ($t = new \\' . Hooked::class, $code);
     }
 
     #[Test]

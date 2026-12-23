@@ -221,7 +221,7 @@ final readonly class ResolutionStack
         return match (true) {
             false === $at => $ids,
             'get' === $function || 'offsetGet' === $function => \array_slice(array: $ids, offset: 0, length: $at),
-            'decorate' === $function => \array_slice(array: $ids, offset: 0, length: $at + 1),
+            'decorate' === $function || 'finish' === $function => \array_slice(array: $ids, offset: 0, length: $at + 1),
             default => $ids,
         };
     }

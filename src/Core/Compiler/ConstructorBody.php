@@ -7,7 +7,7 @@ namespace KaririCode\DependencyInjection\Core\Compiler;
 /**
  * Tells whether building a class runs code of its own, which may do anything
  * to the container. A class without a constructor, or whose constructor only
- * promotes its parameters, does not.
+ * keeps its parameters and literal values in properties, does not.
  *
  * Preconditions: the class is loaded. Without its source, or when in doubt,
  * the answer is that it does.
@@ -41,14 +41,59 @@ final readonly class ConstructorBody
             return false;
         }
 
+        $parameters = [];
+
         foreach ($constructor->getParameters() as $parameter) {
-            // The set hook of a promoted property runs when the parameter is assigned.
-            if ($parameter->isPromoted() && $constructor->getDeclaringClass()->getProperty($parameter->getName())->hasHooks()) {
+            $parameters['$' . $parameter->getName()] = (string) $parameter->getType();
+
+            if ($parameter->isPromoted() && ! $this->property($constructor, $parameter->getName()) instanceof \ReflectionProperty) {
                 return true;
             }
         }
 
-        return ! $this->isEmpty($this->tokensOf($constructor));
+        $body = $this->bodyOf($this->tokensOf($constructor));
+
+        return null === $body || ! array_all(
+            array_chunk($body, 6),
+            fn(array $statement): bool => $this->onlyAssigns(statement: $statement, constructor: $constructor, parameters: $parameters),
+        );
+    }
+
+    /**
+     * @param list<string>          $statement
+     * @param array<string, string> $parameters Name → type.
+     */
+    private function onlyAssigns(array $statement, \ReflectionMethod $constructor, array $parameters): bool
+    {
+        [$object, $arrow, $name, $equals, $value, $end] = array_pad(array: $statement, length: 6, value: '');
+        $property = '$this->=;' === $object . $arrow . $equals . $end ? $this->property($constructor, $name) : null;
+
+        if (! $property instanceof \ReflectionProperty) {
+            return false;
+        }
+
+        if (! isset($parameters[$value])) {
+            return 1 === preg_match('/\A(?:[0-9\'"].*|true|false|null)\z/is', $value);
+        }
+
+        // A property that holds text takes an object by calling its __toString().
+        $type = (string) $property->getType();
+
+        return $type === $parameters[$value] || 1 !== preg_match('/\bstring\b/', $type);
+    }
+
+    /** The property that the constructor assigns; null when a hook or __set() would run. */
+    private function property(\ReflectionMethod $constructor, string $name): ?\ReflectionProperty
+    {
+        $declaring = $constructor->getDeclaringClass();
+
+        if (! $declaring->hasProperty($name)) {
+            return null;
+        }
+
+        $property = $this->class->hasProperty($name) ? $this->class->getProperty($name) : $declaring->getProperty($name);
+
+        return $property->hasHooks() ? null : $property;
     }
 
     /** @return list<string> The code of the lines of the constructor, without spaces or comments. */
@@ -63,14 +108,18 @@ final readonly class ConstructorBody
         return array_column($tokens, 'text');
     }
 
-    /** @param list<string> $tokens */
-    private function isEmpty(array $tokens): bool
+    /**
+     * @param list<string> $tokens
+     *
+     * @return list<string>|null What the braces of the constructor hold; null when nothing says which are its own.
+     */
+    private function bodyOf(array $tokens): ?array
     {
         $names = array_keys(array_filter($tokens, static fn(string $token): bool => '__construct' === $token));
 
         // Two on the same lines are of two classes, and nothing says which is which.
         if (1 !== \count($names)) {
-            return false;
+            return null;
         }
 
         $depth = 0;
@@ -83,10 +132,14 @@ final readonly class ConstructorBody
             };
 
             if (0 === $depth) {
-                return ['{', '}'] === \array_slice(array: $tokens, offset: $position + 1, length: 2);
+                // Nothing that only assigns has a brace of its own.
+                $body = \array_slice(array: $tokens, offset: $position + 2);
+                $end = array_search(needle: '}', haystack: $body, strict: true);
+
+                return false === $end ? null : \array_slice(array: $body, offset: 0, length: $end);
             }
         }
 
-        return false;
+        return null;
     }
 }
