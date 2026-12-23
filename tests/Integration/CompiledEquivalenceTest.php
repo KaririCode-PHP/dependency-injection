@@ -22,13 +22,16 @@ final class CompiledEquivalenceTest extends TestCase
 {
     /**
      * The last four tell of what few graphs have: factories below factories,
-     * and marks below marks.
+     * and marks below marks. A defect may need thousands of graphs to show:
+     * GRAPHS=10000-16999 in the environment draws those in place of these.
      *
      * @return iterable<string, array{int}>
      */
     public static function seeds(): iterable
     {
-        foreach ([...range(1, 120), 447, 500, 558, 617] as $seed) {
+        $range = array_map(\intval(...), explode('-', (string) getenv('GRAPHS')));
+
+        foreach (2 === \count($range) ? range($range[0], $range[1]) : [...range(1, 120), 447, 500, 558, 617] as $seed) {
             yield "seed {$seed}" => [$seed];
         }
     }
