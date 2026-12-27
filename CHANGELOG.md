@@ -6,6 +6,10 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ### Changed
 
+- Adopt signed and attested KaririCode DevKit 1.14.0 and its first-party
+  cognitive complexity rule, preserving the ceiling of 15 and unrelated
+  locked packages.
+
 - **A large application that is compiled boots faster** (ADR-015). Registering a
   factory no longer costs more the more services there are: with 3,000 of them
   a request boots with 64% fewer instructions. The class of a decorator is
