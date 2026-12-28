@@ -6,20 +6,23 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ### Changed
 
-- The first example of the README is a complete file that runs after installation.
+- **A large application that is compiled boots faster** (ADR-015). Registering a
+  factory no longer costs more the more services there are: with 3,000 of them
+  a request boots with 64% fewer instructions. The class of a decorator is
+  loaded when it is used and no longer at each boot: with 50 of them, 70%
+  fewer. There is no need to compile again. If the class of a compiled decorator
+  was removed, the failure now comes when the service is built, as code 3112 or
+  3106, and not at the boot, as 3106.
 
 - Adopt signed and attested KaririCode DevKit 1.14.0 and its first-party
   cognitive complexity rule, preserving the ceiling of 15 and unrelated
   locked packages.
 
 - The `fail-closed` test group covers access to an inactive scope and a Fiber
-  that asks for the scope of another.
+  that asks for the scope of another, the graph that the compiler refuses, and
+  a compiled file that cannot be written whole.
 
-- **A large application that is compiled boots faster** (ADR-015). Registering a
-  factory no longer costs more the more services there are: with 3,000 of them
-  a request boots with 64% fewer instructions. The class of a decorator is
-  loaded when it is used and no longer at each boot: with 50 of them, 70%
-  fewer. There is no need to compile again.
+- The first example of the README is a complete file that runs after installation.
 
 ### Fixed
 
