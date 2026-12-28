@@ -6,6 +6,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ### Changed
 
+- Document an executable installation quickstart and distinguish the historical release quality record from current admission evidence.
+
 - Adopt signed and attested KaririCode DevKit 1.14.0 and its first-party
   cognitive complexity rule, preserving the ceiling of 15 and unrelated
   locked packages.

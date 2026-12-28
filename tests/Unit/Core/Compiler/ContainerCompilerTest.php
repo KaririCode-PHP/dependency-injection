@@ -57,6 +57,7 @@ final class ContainerCompilerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function runtimeOnlyDefinitionsAreListed(): void
     {
         $container = new Container();
@@ -127,6 +128,7 @@ final class ContainerCompilerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function rejectsInvalidClassAndNamespaceNames(): void
     {
         foreach ([['Bad-Name', 'App'], ['1Class', 'App'], ['Valid', 'Bad\\'], ['Valid', '\\Leading']] as [$class, $namespace]) {
@@ -169,6 +171,7 @@ final class ContainerCompilerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function reservedWordClassNameIsCaughtByTheSyntaxCheck(): void
     {
         $container = new Container();
@@ -182,6 +185,7 @@ final class ContainerCompilerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function parentPathThatIsAFileIsRejectedWithoutWarnings(): void
     {
         $file = (string) tempnam(sys_get_temp_dir(), 'kdi');

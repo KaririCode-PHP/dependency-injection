@@ -8,8 +8,6 @@
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 [![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
-PSR-11 container with auto-wiring, contextual bindings, decorators, scopes, lazy ghosts and compiled definitions.
-
 PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableContainer`: auto-wiring, contextual bindings, decorators, named scopes, deferred providers, native lazy ghosts, PSR-14 events and ahead-of-time compiled definitions.
 
 ## Contents
@@ -50,6 +48,34 @@ composer require kariricode/dependency-injection
 ```
 
 ## Usage
+
+After installation, save this example as `example.php` and run
+`php example.php`. The container resolves a typed constructor dependency
+and shares the explicitly registered singleton.
+
+```php
+use KaririCode\DependencyInjection\Core\Container;
+
+final readonly class Greeting
+{
+    public function __construct(public string $message) {}
+}
+
+final readonly class Welcome
+{
+    public function __construct(public Greeting $greeting) {}
+}
+
+$container = new Container();
+$container->singleton(Greeting::class, static fn(): Greeting => new Greeting('Hello, KaririCode!'));
+
+$welcome = $container->get(Welcome::class);
+assert($welcome->greeting === $container->get(Greeting::class));
+echo $welcome->greeting->message;
+```
+
+For a standalone application, include `require __DIR__ . '/vendor/autoload.php';`
+at the beginning of the PHP file.
 
 ```php
 // illustrative — FileLogger, SmtpMailer and the other classes are your application's
@@ -195,6 +221,13 @@ A class of `src/` with `#[Singleton]`, `#[Scoped]` or `#[Transient]` is then a s
 
 ## Performance
 
+The 5.3.3 maintenance candidate retains the public 5.x API and incorporates
+[ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md)'s compiled-boot work: in
+the recorded instruction-count experiments, a 3,000-service graph boots
+with 64% fewer instructions and the 50-decorator workload with 70% fewer.
+These are workload-specific instruction counts, not general latency claims.
+The current candidate is not a published release.
+
 A request that boots the compiled container and builds 60 shared services takes 9.3 µs; the same graph takes 9.2 µs in Symfony, 32.5 µs in PHP-DI, 38.3 µs in Nette, 54.5 µs in Pimple and 286.6 µs in Laravel. A request to an application of 301 services takes 18.4 µs, and 20.9 µs in Symfony (PHP 8.4.28, OPcache, JIT off, 2-core VM). [benchmarks/competition](benchmarks/competition/README.md) has the other operations, the protocol and how to run it; compare columns, not runs. In a whole application under PHP-FPM, whose pipeline asks the container for its middlewares, it serves 3,261 requests per second, Symfony 3,564, Nette 3,350, PHP-DI 3,264 and Laravel 2,391: [benchmarks/application](benchmarks/application/README.md) says why, and gives latency and memory on PHP 8.4 and 8.5. `composer bench` compares the runtime and the compiled container ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
 
 ## Limits
@@ -224,7 +257,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its published 5.3.2 quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); it is historical evidence, not a verdict for the 5.3.3 maintenance candidate. Current candidate measurements and open controls are in [the maintenance record](docs/quality/QD-V4103-MAINTENANCE.md); earlier records stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
