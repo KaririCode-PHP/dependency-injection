@@ -23,6 +23,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\ServiceA;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceB;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithInject;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -96,6 +97,7 @@ final class GraphCheckTest extends TestCase
 
     /** @param \Closure(Container): mixed $configure */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('incompleteGraphs')]
     public function anIncompleteGraphIsNotCompiled(\Closure $configure, string $id, string $reason): void
     {
@@ -113,6 +115,7 @@ final class GraphCheckTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aCycleIsNotCompiledAndIsReportedWhole(): void
     {
         $container = new Container();
