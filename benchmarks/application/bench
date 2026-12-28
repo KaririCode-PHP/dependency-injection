@@ -30,7 +30,7 @@ case $command in
         done
 
         for version in 8.4 8.5; do
-            docker build --build-arg "PHP=$version" --tag "kariricode-bench:$version" .
+            docker build --build-arg "STAGE=php${version%.*}${version#*.}" --tag "kariricode-bench:$version" .
         done
         ;;
     run)
