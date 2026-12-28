@@ -12,6 +12,9 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   cognitive complexity rule, preserving the ceiling of 15 and unrelated
   locked packages.
 
+- The `fail-closed` test group covers access to an inactive scope and a Fiber
+  that asks for the scope of another.
+
 - **A large application that is compiled boots faster** (ADR-015). Registering a
   factory no longer costs more the more services there are: with 3,000 of them
   a request boots with 64% fewer instructions. The class of a decorator is

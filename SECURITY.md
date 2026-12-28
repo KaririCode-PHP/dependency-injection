@@ -26,11 +26,13 @@ Security-relevant behaviour of this package:
   secrets;
 - exception messages and failure events never copy a foreign exception's
   message (Spec V4.3.3 E-047);
-- generated code is syntax-checked and written atomically.
+- generated code is syntax-checked and written atomically;
+- a scoped service is refused (3120) while its scope is not active, and a
+  scope that one Fiber began is not visible to another.
 
 The existing defensive controls can be executed as a dedicated gate with
 `kcode test --group=fail-closed` (Specification §24.2). The group selects
-negative resolution, compilation and telemetry controls, together with
+negative resolution, scope, compilation and telemetry controls, together with
 verification that runtime-only values are not emitted.
 
 ## ASVS 5.0 requirement map

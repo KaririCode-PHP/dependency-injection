@@ -96,6 +96,7 @@ final class ScopeRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function accessToInactiveScopeIsRejected(): void
     {
         $this->expectException(ScopeException::class);
@@ -105,6 +106,7 @@ final class ScopeRegistryTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function readingFromAnInactiveScopeFails(): void
     {
         $this->expectException(ScopeException::class);
