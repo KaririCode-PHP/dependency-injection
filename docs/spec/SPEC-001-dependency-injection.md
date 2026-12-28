@@ -7,7 +7,7 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/dependency-injection` |
-| Specification | KaririCode Spec V4.3.3 (errata E-001…E-047) |
+| Specification | KaririCode Specification 4.11.0 |
 | ARFA | 1.3, Level 1 (Structural): P1, P4, P5 |
 | ASVS | OWASP ASVS 5.0, Level 2 (declared; requirement map in [SECURITY.md](../../SECURITY.md)) |
 | Contract | `kariricode/contract ^2.11` — `DI\BindableContainer`, `DI\ServiceProvider`, exception families |
@@ -233,7 +233,7 @@ The seven named constructors of 5.0.0 that take a text — `BindingException::in
     "kariricode": {
         "arfa": { "version": "1.3", "level": 1 },
         "asvs": { "version": "5.0", "level": 2 },
-        "spec": "4.3.3"
+        "spec": "4.11.0"
     }
 }
 ```

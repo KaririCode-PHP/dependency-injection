@@ -4,8 +4,16 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.4.0] — 2026-12-28
+
 ### Changed
 
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
 - **A large application that is compiled boots faster** (ADR-015). Registering a
   factory no longer costs more the more services there are: with 3,000 of them
   a request boots with 64% fewer instructions. The class of a decorator is
@@ -13,16 +21,12 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   fewer. There is no need to compile again. If the class of a compiled decorator
   was removed, the failure now comes when the service is built, as code 3112 or
   3106, and not at the boot, as 3106.
-
-- Adopt signed and attested KaririCode DevKit 1.14.0 and its first-party
-  cognitive complexity rule, preserving the ceiling of 15 and unrelated
-  locked packages.
-
-- The `fail-closed` test group covers access to an inactive scope and a Fiber
-  that asks for the scope of another, the graph that the compiler refuses, and
-  a compiled file that cannot be written whole.
-
-- The first example of the README is a complete file that runs after installation.
+- For the development of this package only: the `fail-closed` test group covers access to an inactive scope
+  and a Fiber that asks for the scope of another, the graph that the compiler refuses, and a compiled file
+  that cannot be written whole; and the cognitive complexity of a method is at most 15 by the rule of DevKit.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Fixed
 
@@ -38,7 +42,7 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   feature families (Specification 4.11.0 §17.2, E-101). *Performance* is a table
   that names the version behind each number, *Limits* covers what is not
   injected and compiled code that is out of date, and *Documentation* lists
-  ADR-011 to ADR-015.
+  ADR-011 to ADR-015. Its first example is a complete file that runs after installation.
 
 ## [5.3.2] — 2026-12-23
 

@@ -23,13 +23,13 @@
         "php": "^8.4",
         "ext-tokenizer": "*",
         "kariricode/contract": "^2.11",
-        "kariricode/exception": "^2.0.2",
+        "kariricode/exception": "^3.0",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0"
     },
     "require-dev": {
         "kariricode/class-discovery": "^3.2",
-        "kariricode/console": "^6.1"
+        "kariricode/console": "^7.1"
     },
     "provide": {
         "psr/container-implementation": "1.0|2.0"
@@ -65,7 +65,8 @@
             "@composer audit --locked",
             "@composer audit --locked --working-dir=.kcode",
             "kcode secret:scan",
-            "kcode secret:scan --self-test"
+            "kcode secret:scan --self-test",
+            "kcode test --group=fail-closed"
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "cs-check": "kcode cs:fix --check",
@@ -111,7 +112,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.8.1",
+            "spec": "4.11.0",
             "error-code-range": "DI 3100–3169"
         },
         "branch-alias": {

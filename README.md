@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 PSR-11 container for PHP 8.4: auto-wiring, scopes, decorators, lazy services and definitions compiled to plain PHP.
 
@@ -131,7 +131,7 @@ that), and so does deciding when a scope begins and ends.
 
 ## Requirements
 
-Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^2.0.2`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
+Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^3.0`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
 
 ## Installation
 
@@ -386,11 +386,11 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of 5.3.2 is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); [QD-V4103-MAINTENANCE](docs/quality/QD-V4103-MAINTENANCE.md) has the measurements of the code that follows it.
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | DI 3100–3169 |
@@ -401,7 +401,7 @@ versions stay in [docs/quality](docs/quality).
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -417,7 +417,7 @@ composer security    # validate, audit of both locks, secret scan
 composer bench       # the runtime and the compiled container, compared
 ```
 
-| Gate (Spec 4.8.1 §29.1) | Command | Budget |
+| Gate (Spec 4.11.0 §29.1) | Command | Budget |
 |---|---|---|
 | Tests (unit, integration, conformance) | `composer test` | all pass |
 | Static analysis | `composer phpstan` · `composer psalm` | level max · level 1 |
@@ -428,7 +428,7 @@ composer bench       # the runtime and the compiled container, compared
 | Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) |
 | Instruction counts | `composer perf-cachegrind` | each lane within 1% of its baseline (§13.4; ADR-010) |
 
-CI also runs `kcode spec:check` and `kcode docs:examples:run`, the checks of §29.1 that have no Composer script here; `composer perf-cachegrind` needs Valgrind, which CI does not install. The measured results are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+CI also runs `kcode spec:check` and `kcode docs:examples:run`, the checks of §29.1 that have no Composer script here; `composer perf-cachegrind` needs Valgrind, which CI does not install. The measured results are in [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 ## Documentation
 

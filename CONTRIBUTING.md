@@ -14,7 +14,7 @@ installs the tools and runs this repository's configs (ADR-008). Install
 once the release that `.github/workflows/ci.yml` pins by version and SHA-256.
 Mutation testing needs pcov or Xdebug.
 
-## Gates (KaririCode Spec V4.3.3 §29.1)
+## Gates (KaririCode Spec V4.11.0 §29.1)
 
 | Script | Passes when |
 |---|---|
@@ -31,7 +31,7 @@ a refusal.
 
 When a gate result changes, update the newest record in `docs/quality/`.
 
-## Rules (ARFA 1.3 Level 1 · Spec V4.3.3)
+## Rules (ARFA 1.3 Level 1 · Spec V4.11.0)
 
 - `declare(strict_types=1)`; one symbol per file; concrete classes `final`;
   value objects, events and attributes `final readonly`; enums pure, except
