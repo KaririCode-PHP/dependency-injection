@@ -401,7 +401,8 @@ final class Container implements BindableContainer, ContainerInterface
 
     /**
      * Builds a NEW instance with named constructor overrides, bypassing
-     * caches. Aliases are followed and decorators applied.
+     * caches. Aliases are followed and decorators applied, whether the
+     * binding was compiled or not.
      *
      * @param array<string, mixed> $parameters
      */
@@ -836,7 +837,7 @@ final class Container implements BindableContainer, ContainerInterface
         $seen = [];
         $current = $id;
 
-        while (($binding = $this->bindings->find($current)) instanceof Binding) {
+        while (($binding = $this->bindings->find($current) ?? $this->compiledBinding($current)) instanceof Binding) {
             $concrete = $binding->concrete;
 
             if (! \is_string($concrete)) {

@@ -21,6 +21,13 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   loaded when it is used and no longer at each boot: with 50 of them, 70%
   fewer. There is no need to compile again.
 
+### Fixed
+
+- **`make()` follows the bindings of a compiled container**, as it does in
+  development. It threw `NotFoundException` (3110) for an interface or an alias,
+  and built the class itself when the class was bound to another. Definitions
+  compiled by 5.1 or older do not hold their bindings: compile them again.
+
 ### Documentation
 
 - The README now opens with what the library is for, its use cases and its
