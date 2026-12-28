@@ -18,6 +18,14 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   loaded when it is used and no longer at each boot: with 50 of them, 70%
   fewer. There is no need to compile again.
 
+### Documentation
+
+- The README now opens with what the library is for, its use cases and its
+  feature families (Specification 4.11.0 §17.2, E-101). *Performance* is a table
+  that names the version behind each number, *Limits* covers what is not
+  injected and compiled code that is out of date, and *Documentation* lists
+  ADR-011 to ADR-015.
+
 ## [5.3.2] — 2026-12-23
 
 ### Fixed

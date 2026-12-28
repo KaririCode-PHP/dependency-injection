@@ -1,6 +1,6 @@
 # Documentation — kariricode/dependency-injection
 
-```
+```text
 Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR-004)
     │                                          │
     ├── Lazy ghosts (ADR-001)                  ├── Contract 2.11 alignment (ADR-005)
@@ -33,4 +33,6 @@ Container ──► Binding model (ADR-003) ──► Resolution and errors (ADR
 | [ADR-014](adr/ADR-014-the-container-of-an-application.md) | The container of an application: scanned, or compiled by container:compile |
 | [ADR-015](adr/ADR-015-compiled-services-are-built-in-place.md) | Compiled services are built in place, and a boot creates what a request uses |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results against Specification 4.8.1, with the version they belong to |
+| [QD-V4103-MAINTENANCE](quality/QD-V4103-MAINTENANCE.md) | Measurements of the code that follows 5.3.2 |
+| [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results against Specification 4.6 |
 | [QD-V433](quality/QD-V433-COMPLIANCE.md) | Quality declaration, with its status |
