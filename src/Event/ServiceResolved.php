@@ -20,7 +20,24 @@ namespace KaririCode\DependencyInjection\Event;
  *
  * Example:
  *
- *     $listener = static fn(ServiceResolved $e) => $histogram->record($e->nanoseconds, ['service' => $e->id]);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Event\ServiceResolved;
+ * use Psr\EventDispatcher\EventDispatcherInterface;
+ *
+ * final class PriceList {}
+ *
+ * $events = new class implements EventDispatcherInterface {
+ *     public array $dispatched = [];
+ *     public function dispatch(object $event): object { return $this->dispatched[] = $event; }
+ * };
+ * $container = new Container($events);
+ *
+ * $container->get(PriceList::class);
+ *
+ * $resolved = $events->dispatched[0];
+ * assert($resolved instanceof ServiceResolved && $resolved->id === PriceList::class);
+ * ```
  *
  * References: ARFA 1.3 P5 (metrics and traces derive from the event);
  * PHP-FIG PSR-14; ADR-006.

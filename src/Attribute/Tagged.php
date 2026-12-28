@@ -17,9 +17,23 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Singleton]
- *     #[Tagged('middleware')]
- *     final class AuthMiddleware {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Attribute\Tagged;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Singleton]
+ * #[Tagged('checkout.rule')]
+ * final class MinimumOrderRule {}
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([MinimumOrderRule::class]);
+ *
+ * $rules = $container->tagged('checkout.rule');
+ *
+ * assert(count($rules) === 1 && $rules[0] instanceof MinimumOrderRule);
+ * ```
  *
  * References: Spec V4.3.3 §28.
  *

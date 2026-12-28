@@ -19,7 +19,19 @@ use KaririCode\DependencyInjection\Attribute\Inject;
  *
  * Example:
  *
- *     $plans = array_map(ParameterPlan::of(...), $constructor->getParameters());
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Inject;
+ * use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
+ *
+ * $function = new ReflectionFunction(
+ *     static fn (#[Inject('app.currency')] string $code = 'BRL') => $code,
+ * );
+ *
+ * $plan = ParameterPlan::of($function->getParameters()[0]);
+ *
+ * assert($plan->name === 'code' && $plan->injectId === 'app.currency');
+ * assert($plan->optional && $plan->defaultValue() === 'BRL');
+ * ```
  *
  * References: Spec V4.3.3 §5.2 (value object).
  *

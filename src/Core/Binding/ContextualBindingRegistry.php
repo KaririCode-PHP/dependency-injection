@@ -20,7 +20,15 @@ use Psr\Container\ContainerInterface;
  *
  * Example:
  *
- *     $registry->set(ApiController::class, CacheInterface::class, RedisCache::class);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
+ *
+ * $registry = new ContextualBindingRegistry();
+ * $registry->set('ReportController', 'Store', 'MemoryStore');
+ *
+ * assert($registry->find('ReportController', 'Store') === 'MemoryStore');
+ * assert($registry->find('OrderController', 'Store') === null);
+ * ```
  *
  * References: Spec V4.3.3 §9.3 (E-036); Laravel, "Contextual Binding".
  *

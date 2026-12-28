@@ -30,7 +30,20 @@ use KaririCode\DependencyInjection\Exception\CompilationException;
  *
  * Example:
  *
- *     new ContainerCompiler()->compile($container->freeze(), __DIR__ . '/var/cache/CompiledServices.php');
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $code = (new ContainerCompiler())->generate($container->freeze(), 'AppServices');
+ *
+ * assert(str_contains($code, 'class AppServices implements'));
+ * ```
  *
  * References: PHP-DI 6, "compiled container"; Symfony DependencyInjection
  * PhpDumper; ADR-002.

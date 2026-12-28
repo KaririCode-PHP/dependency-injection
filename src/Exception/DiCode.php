@@ -31,11 +31,14 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $container->get(Mailer::class);
- *     } catch (NotFoundException $missing) {
- *         $missing->errorCode;   // DiCode::ServiceNotFound (3110)
- *     }
+ * ```php
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ *
+ * $code = DiCode::from(3110);
+ *
+ * assert($code === DiCode::ServiceNotFound);
+ * assert(DiCode::prefix() . '_' . $code->value === 'DI_3110');
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; kariricode/exception ErrorCode
  * and CODE-BLOCKS.md; ADR-009.

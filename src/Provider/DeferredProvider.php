@@ -24,12 +24,34 @@ use KaririCode\Contract\DI\ServiceProvider;
  *
  * Example:
  *
- *     final class MailProvider implements DeferredProvider
+ * ```php
+ * use KaririCode\Contract\DI\BindableContainer;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Provider\DeferredProvider;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * final class MailProvider implements DeferredProvider
+ * {
+ *     public int $registrations = 0;
+ *     public function provides(): array { return [Mailer::class]; }
+ *     public function register(BindableContainer $container): void
  *     {
- *         public function provides(): array { return [Mailer::class]; }
- *         public function register(BindableContainer $container): void { $container->bind(Mailer::class, SmtpMailer::class, singleton: true); }
- *         public function boot(): void {}
+ *         $this->registrations++;
+ *         $container->bind(Mailer::class, SmtpMailer::class, singleton: true);
  *     }
+ *     public function boot(): void {}
+ * }
+ *
+ * $provider = new MailProvider();
+ * $container = new Container();
+ * $container->addProvider($provider);
+ *
+ * assert($provider->registrations === 0);
+ * $container->get(Mailer::class);
+ * assert($provider->registrations === 1);
+ * ```
  *
  * References: kariricode/contract 2.11 DI\ServiceProvider; Laravel,
  * "Deferred Providers".

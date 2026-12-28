@@ -23,7 +23,27 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  *
  * Example:
  *
- *     $registry->register(LoggerInterface::class, TimestampLogger::class, 20);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\DecoratorRegistry;
+ *
+ * final class TimestampLogger
+ * {
+ *     public function __construct(private object $inner) {}
+ * }
+ * final class MaskingLogger
+ * {
+ *     public function __construct(private object $inner) {}
+ * }
+ *
+ * $registry = new DecoratorRegistry();
+ * $registry->register('logger', TimestampLogger::class, priority: 20);
+ * $registry->register('logger', MaskingLogger::class, priority: 10);
+ *
+ * assert(array_column($registry->chainFor('logger'), 'class') === [
+ *     MaskingLogger::class,
+ *     TimestampLogger::class,
+ * ]);
+ * ```
  *
  * References: Gamma et al., Design Patterns (1994), Decorator; ADR-002,
  * ADR-015.

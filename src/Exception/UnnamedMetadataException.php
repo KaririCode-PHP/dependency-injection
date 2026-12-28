@@ -20,7 +20,18 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     new ClassDiscoveryBridge($container)->registerFromMetadata([new \stdClass()]); // 3163
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * try {
+ *     (new ClassDiscoveryBridge(new Container()))->registerFromMetadata([new stdClass()]);
+ * } catch (UnnamedMetadataException $refused) {
+ *     assert($refused->type === 'stdClass');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family, one code per
  * class); kariricode/exception ConfigurationException; ADR-009; ADR-011.

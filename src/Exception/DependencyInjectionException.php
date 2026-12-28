@@ -26,7 +26,18 @@ use Psr\Container\ContainerExceptionInterface;
  *
  * Example:
  *
- *     try { $container->get($id); } catch (DependencyInjectionException $failure) { $failure->getCode(); }
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ *
+ * try {
+ *     (new Container())->get('mailer');
+ * } catch (DependencyInjectionException $refused) {
+ *     assert($refused->getCode() === DiCode::ServiceNotFound->value);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (exception families) and §8.5 (fail fast);
  * PHP-FIG PSR-11 §1.2; kariricode/exception CODE-BLOCKS.md (DI 3100–3169);

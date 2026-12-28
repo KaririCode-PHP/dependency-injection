@@ -21,7 +21,26 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     #[Singleton] #[Transient] final class Clock {} // 3160
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Attribute\Transient;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\AttributeException;
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Singleton]
+ * #[Transient]
+ * final class Clock {}
+ *
+ * try {
+ *     (new ClassDiscoveryBridge(new Container()))->registerFromClassNames([Clock::class]);
+ * } catch (AttributeException $refused) {
+ *     assert($refused->getCode() === DiCode::ConflictingLifecycle->value);
+ *     assert($refused->class === Clock::class);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family); kariricode/exception
  * ConfigurationException; ADR-009; ADR-010.

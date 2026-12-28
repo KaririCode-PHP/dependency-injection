@@ -17,8 +17,25 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Scoped('request')]
- *     final class RequestContext {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Scoped;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Scoped('request')]
+ * final class Cart {}
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([Cart::class]);
+ *
+ * $container->beginScope('request');
+ * $first = $container->get(Cart::class);
+ * assert($container->get(Cart::class) === $first);
+ * $container->endScope('request');
+ *
+ * $container->beginScope('request');
+ * assert($container->get(Cart::class) !== $first);
+ * ```
  *
  * References: Spec V4.3.3 §12 (state scoped to a unit of work).
  *

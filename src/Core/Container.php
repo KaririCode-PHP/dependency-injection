@@ -60,10 +60,26 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $container = new Container();
- *     $container->bind(LoggerInterface::class, FileLogger::class, singleton: true);
- *     $container->instance('mailer.dsn', 'smtp://localhost');
- *     $mailer = $container->get(SmtpMailer::class); // auto-wired
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer
+ * {
+ *     public function __construct(public string $dsn = 'smtp://localhost') {}
+ * }
+ * final class SignupService
+ * {
+ *     public function __construct(public Mailer $mailer) {}
+ * }
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $signup = $container->get(SignupService::class);   // auto-wired
+ *
+ * assert($signup->mailer === $container->get(Mailer::class));
+ * ```
  *
  * References: ARFA 1.3 P1 (immutable bindings, freeze), P4 (PSR-11 and the
  * contract, no protocol types), P5 (PSR-14 events, ADR-006); Spec V4.3.3

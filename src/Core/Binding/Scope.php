@@ -19,7 +19,17 @@ namespace KaririCode\DependencyInjection\Core\Binding;
  *
  * Example:
  *
- *     new Binding(Clock::class, SystemClock::class, Scope::Singleton);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\Binding;
+ * use KaririCode\DependencyInjection\Core\Binding\Scope;
+ *
+ * final class SystemClock {}
+ *
+ * $binding = new Binding('clock', SystemClock::class, Scope::Singleton);
+ *
+ * assert($binding->scope->isShared());
+ * assert(!Scope::Transient->isShared());
+ * ```
  *
  * References: Spec V4.3.3 §10 (pure enums by default), E-003.
  *

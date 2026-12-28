@@ -27,7 +27,23 @@ use Psr\Container\ContainerInterface;
  *
  * Example:
  *
- *     $arguments = $resolver->resolveParameters(SmtpMailer::class, $container);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\ContextualBindingRegistry;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
+ *
+ * final class TaxTable {}
+ * final class Checkout
+ * {
+ *     public function __construct(public TaxTable $taxes, public string $currency = 'BRL') {}
+ * }
+ *
+ * $resolver = new AutoWiringResolver(new ContextualBindingRegistry());
+ *
+ * $arguments = $resolver->resolveParameters(Checkout::class, new Container());
+ *
+ * assert($arguments[0] instanceof TaxTable && $arguments[1] === 'BRL');
+ * ```
  *
  * References: Fowler, "Inversion of Control Containers and the Dependency
  * Injection pattern" (2004); ADR-004.

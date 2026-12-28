@@ -23,8 +23,25 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     $container->bind(Clock::class, SystemClock::class);
- *     $container->bind(Clock::class, FrozenClock::class); // 3100, use replace()
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\BindingException;
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->bind(Mailer::class, SmtpMailer::class);
+ *
+ * try {
+ *     $container->bind(Mailer::class, SmtpMailer::class);   // use replace() to override
+ * } catch (BindingException $refused) {
+ *     assert($refused->getCode() === DiCode::DuplicateBinding->value);
+ *     assert($refused->serviceId === Mailer::class);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family) and §8.5;
  * kariricode/exception ConfigurationException; ADR-009; ADR-010.

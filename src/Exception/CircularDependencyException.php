@@ -20,7 +20,20 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  * Example:
  *
- *     // A needs B, B needs A: "Circular dependency detected: A → B → A."
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\CircularDependencyException;
+ *
+ * final class Orders { public function __construct(Billing $billing) {} }
+ * final class Billing { public function __construct(Orders $orders) {} }
+ *
+ * try {
+ *     (new Container())->get(Orders::class);
+ * } catch (CircularDependencyException $refused) {
+ *     assert($refused->chain === [Orders::class, Billing::class, Orders::class]);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (ContainerFailure family); kariricode/exception
  * ContainerException; ADR-004; ADR-009; ADR-010.

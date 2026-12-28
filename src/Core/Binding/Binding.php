@@ -22,7 +22,20 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  *
  * Example:
  *
- *     $binding = new Binding(LoggerInterface::class, FileLogger::class)->asSingleton();
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\Binding;
+ * use KaririCode\DependencyInjection\Core\Binding\Scope;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $binding = new Binding(Mailer::class, SmtpMailer::class);
+ * $shared = $binding->asSingleton()->withTags('mail');
+ *
+ * assert($binding->scope === Scope::Transient);
+ * assert($shared->scope === Scope::Singleton && $shared->tags === ['mail']);
+ * assert($shared->concreteDescription() === 'SmtpMailer');
+ * ```
  *
  * References: ARFA 1.3 P1; Spec V4.3.3 §5.2 (value object), E-040 (no hooks in
  * readonly classes, so derived data is a query method); ADR-003.

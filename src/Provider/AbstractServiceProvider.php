@@ -18,10 +18,27 @@ use KaririCode\Contract\DI\ServiceProvider;
  *
  * Example:
  *
- *     final class ClockProvider extends AbstractServiceProvider
+ * ```php
+ * use KaririCode\Contract\DI\BindableContainer;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Provider\AbstractServiceProvider;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * final class MailProvider extends AbstractServiceProvider
+ * {
+ *     public function register(BindableContainer $container): void
  *     {
- *         public function register(BindableContainer $container): void { $container->bind(Clock::class, SystemClock::class, singleton: true); }
+ *         $container->bind(Mailer::class, SmtpMailer::class, singleton: true);
  *     }
+ * }
+ *
+ * $container = new Container();
+ * $container->addProvider(new MailProvider());
+ *
+ * assert($container->get(Mailer::class) instanceof SmtpMailer);
+ * ```
  *
  * References: Spec V4.3.3 §31 (Provider/ directory of every component).
  *

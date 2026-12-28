@@ -20,8 +20,19 @@ use KaririCode\DependencyInjection\Exception\BindingException;
  *
  * Example:
  *
- *     $registry->set(new Binding(Clock::class, SystemClock::class));
- *     $registry->find(Clock::class)?->kind;
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\Binding;
+ * use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $registry = new BindingRegistry();
+ * $registry->set(new Binding(Mailer::class, SmtpMailer::class, tags: ['mail']));
+ *
+ * assert($registry->find(Mailer::class)?->concrete === SmtpMailer::class);
+ * assert($registry->tagged('mail') === [Mailer::class]);
+ * ```
  *
  * References: ARFA 1.3 P1; Spec V4.3.3 §9.3 (E-036); ADR-003.
  *

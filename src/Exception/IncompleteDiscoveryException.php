@@ -20,8 +20,22 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     $found = new ReflectionScanner()->scan(['src/']); // a class that does not load
- *     new ClassDiscoveryBridge($container)->registerFromDiscovery($found); // 3164
+ * ```php
+ * use KaririCode\ClassDiscovery\Core\Result\DiscoveryResult;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\IncompleteDiscoveryException;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * // what a scan returns when one of its files could not be read
+ * $found = new DiscoveryResult(errors: ['src/Billing.php' => 'Permission denied']);
+ *
+ * try {
+ *     (new ClassDiscoveryBridge(new Container()))->registerFromDiscovery($found);
+ * } catch (IncompleteDiscoveryException $refused) {
+ *     assert($refused->failed === ['src/Billing.php']);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family, one code per
  * class); kariricode/exception ConfigurationException; ADR-009; ADR-011.

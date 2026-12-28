@@ -18,7 +18,20 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     public function __construct(#[Inject('mailer.primary')] private MailerInterface $mailer) {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Inject;
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * final class Invoicing
+ * {
+ *     public function __construct(#[Inject('billing.email')] public string $from) {}
+ * }
+ *
+ * $container = new Container();
+ * $container->instance('billing.email', 'billing@example.com');
+ *
+ * assert($container->get(Invoicing::class)->from === 'billing@example.com');
+ * ```
  *
  * References: Spec V4.3.3 §28.
  *
