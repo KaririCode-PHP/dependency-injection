@@ -28,13 +28,13 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  * use KaririCode\DependencyInjection\Exception\DiCode;
  *
  * $container = new Container();
- * $container->bind('gateway', static fn () => throw new RuntimeException('missing API key'));
+ * $container->bind('opening', static fn () => new DateTimeImmutable('not a date'));
  *
  * try {
- *     $container->get('gateway');
+ *     $container->get('opening');
  * } catch (ContainerException $refused) {
  *     assert($refused->getCode() === DiCode::FactoryError->value);
- *     assert($refused->getPrevious()?->getMessage() === 'missing API key');
+ *     assert($refused->getPrevious() instanceof DateMalformedStringException);
  * }
  * assert(isset($refused));
  * ```
