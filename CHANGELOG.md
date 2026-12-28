@@ -27,6 +27,7 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   development. It threw `NotFoundException` (3110) for an interface or an alias,
   and built the class itself when the class was bound to another. Definitions
   compiled by 5.1 or older do not hold their bindings: compile them again.
+- `ContainerCompiler::compile()` deletes its temporary file when the disk is full.
 
 ### Documentation
 

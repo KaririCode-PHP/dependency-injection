@@ -24,6 +24,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithObjectDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -157,6 +158,40 @@ final class ContainerCompilerTest extends TestCase
             @rmdir($directory . '/nested');
             @rmdir($directory);
         }
+    }
+
+    /** A limit on the size of a file stops the write part-way, as a full disk does. */
+    #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function aWriteThatStopsPartWayKeepsTheOldFileAndLeavesNoOther(): void
+    {
+        $path = sys_get_temp_dir() . '/kariricode-di-' . bin2hex(random_bytes(6)) . '.php';
+        file_put_contents($path, '<?php // old');
+        $source = $this->configured()->freeze();
+        $limits = posix_getrlimit(POSIX_RLIMIT_FSIZE);
+        self::assertIsArray($limits);
+        [$soft, $hard] = array_map(static fn(int|string $limit): int => \is_int($limit) ? $limit : POSIX_RLIMIT_INFINITY, array_values($limits));
+        pcntl_signal(SIGXFSZ, SIG_IGN);
+        posix_setrlimit(POSIX_RLIMIT_FSIZE, 1024, $hard);
+
+        try {
+            @$this->compiler->compile($source, $path);
+            self::fail('The write must be refused.');
+        } catch (CompilationException $exception) {
+            self::assertSame(3130, $exception->getCode());
+            self::assertStringContainsString('cannot write temporary file', $exception->getMessage());
+        } finally {
+            posix_setrlimit(POSIX_RLIMIT_FSIZE, $soft, $hard);
+            pcntl_signal(SIGXFSZ, SIG_DFL);
+            $files = glob($path . '*') ?: [];
+            $content = file_get_contents($path);
+            array_map(unlink(...), $files);
+        }
+
+        self::assertSame([$path], $files);
+        self::assertSame('<?php // old', $content);
     }
 
     private function configured(): Container

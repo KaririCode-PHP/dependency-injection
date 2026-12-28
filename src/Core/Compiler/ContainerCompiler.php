@@ -179,6 +179,8 @@ final class ContainerCompiler
         $temporary = $outputPath . '.' . bin2hex(random_bytes(6)) . '.tmp';
 
         if (false === file_put_contents(filename: $temporary, data: $code, flags: LOCK_EX)) {
+            is_file($temporary) && unlink($temporary);
+
             throw CompilationException::temporaryFileNotWritten($outputPath);
         }
 
