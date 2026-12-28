@@ -26,7 +26,10 @@ Mutation testing needs pcov or Xdebug.
 | `composer mutation` | MSI ≥ 80 |
 | `composer security` | valid manifest, no advisories, no secrets |
 
-Update `docs/quality/QD-V433-COMPLIANCE.md` when a gate result changes.
+`kcode test --group=fail-closed` runs the tests that inject a fault and expect
+a refusal.
+
+When a gate result changes, update the newest record in `docs/quality/`.
 
 ## Rules (ARFA 1.3 Level 1 · Spec V4.3.3)
 

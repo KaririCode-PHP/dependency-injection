@@ -9,7 +9,7 @@
 | Package | `kariricode/dependency-injection` |
 | Specification | KaririCode Spec V4.3.3 (errata E-001…E-047) |
 | ARFA | 1.3, Level 1 (Structural): P1, P4, P5 |
-| ASVS | OWASP ASVS 5.0, Level 2 (declared; requirement map pending) |
+| ASVS | OWASP ASVS 5.0, Level 2 (declared; requirement map in [SECURITY.md](../../SECURITY.md)) |
 | Contract | `kariricode/contract ^2.11` — `DI\BindableContainer`, `DI\ServiceProvider`, exception families |
 | PSR | PSR-11 (`provide: psr/container-implementation 1.0\|2.0`), PSR-14 events |
 | PHP | ^8.4 (native lazy objects, asymmetric visibility, typed constants), `ext-tokenizer` |
