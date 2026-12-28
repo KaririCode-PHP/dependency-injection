@@ -10,8 +10,9 @@ use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 
 /**
- * Turns a frozen service graph into a PHP class implementing
- * CompiledDefinitions.
+ * Writes the service graph of an application as a PHP class, so production
+ * builds its services from plain code instead of reading constructors by
+ * reflection. The class implements CompiledDefinitions.
  *
  * Class bindings whose constructor arguments are known at build time compile
  * to `new \Class(...)`; an argument that depends on runtime state (closure

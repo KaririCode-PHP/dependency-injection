@@ -356,14 +356,14 @@ fails when they grow more than 1% over the
 - Dependencies enter through constructors, factories and the parameters of
   `call()`; properties and setters are not injected. A parameter with a scalar or
   a union type needs `#[Inject]`, a factory, a default value or an argument of
-  yours ([SPEC-001 §2](docs/spec/SPEC-001-dependency-injection.md)).
+  yours; without one, a nullable parameter receives null and any other throws ([SPEC-001 §2](docs/spec/SPEC-001-dependency-injection.md)).
 - Compiled definitions do not follow the source: compile again on each
   deployment, or a changed constructor meets the old code. `DiscoveredContainer`
   scans the directories at every boot while the compiled file is missing
   ([ADR-014](docs/adr/ADR-014-the-container-of-an-application.md)).
 - `lazy()` takes only instantiable user-defined classes: a factory or a pre-built instance cannot be lazy ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
-- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
+- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). Lazy services, and those with an argument that only the running application knows, are still built by reflection. What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
 - Fibers may share a container: a scope belongs to the Fiber that began it, and two of them may each run the constructor of a shared service that suspends, though both get the same object. A Swoole coroutine is not a Fiber: build the shared services before sharing the container ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
 - There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 
@@ -386,7 +386,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of 5.3.2 is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); [QD-V4103-MAINTENANCE](docs/quality/QD-V4103-MAINTENANCE.md) has the measurements of the code that follows it.
 
 | Standard | Declared in `composer.json` |
 |---|---|
