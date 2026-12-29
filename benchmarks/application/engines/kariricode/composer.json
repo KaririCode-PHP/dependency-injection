@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.4",
         "psr/container": "^2.0",
-        "kariricode/dependency-injection": "5.3.1"
+        "kariricode/dependency-injection": "5.4.1"
     },
     "autoload": {
         "psr-4": {

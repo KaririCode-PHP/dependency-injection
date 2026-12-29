@@ -14,6 +14,9 @@ is `kariricode@65a43e7`, the raw data beside it, and
 [the run](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/51357692112)
 that made them.
 
+They were measured with `kariricode/exception` 2.2.2. Since 5.4.0 this package
+needs 3.x, so the lock of the benchmark has 3.0.1 now, for the older releases too.
+
 | Container | Boot | Resolution | P50 | P95 | P99 | Requests/s | Peak memory | OPcache | First request |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Wired by hand | 15 µs | 181 µs | 441 µs | 530 µs | 571 µs | 3,708 | 380 KB | 6 KB | 6.5 ms |
