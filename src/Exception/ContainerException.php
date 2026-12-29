@@ -22,7 +22,22 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  * Example:
  *
- *     catch (ContainerException $failure) { $logger->error('build failed', ['code' => $failure->getCode()]); }
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\ContainerException;
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ *
+ * $container = new Container();
+ * $container->bind('opening', static fn () => new DateTimeImmutable('not a date'));
+ *
+ * try {
+ *     $container->get('opening');
+ * } catch (ContainerException $refused) {
+ *     assert($refused->getCode() === DiCode::FactoryError->value);
+ *     assert($refused->getPrevious() instanceof DateMalformedStringException);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (ContainerFailure family), E-047;
  * kariricode/exception ContainerException; ADR-009; ADR-010;

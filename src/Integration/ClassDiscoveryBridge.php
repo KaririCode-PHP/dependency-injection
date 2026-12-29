@@ -43,8 +43,20 @@ use KaririCode\DependencyInjection\Exception\UnnamedMetadataException;
  *
  * Example:
  *
- *     $found = new AttributeScanner()->scanForAttributes(ClassDiscoveryBridge::ATTRIBUTES, ['src/']);
- *     new ClassDiscoveryBridge($container)->registerFromDiscovery($found);
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Singleton]
+ * final class PriceCalculator {}
+ *
+ * $container = new Container();
+ * $scanned = [(object) ['className' => PriceCalculator::class]];   // from any scanner
+ * (new ClassDiscoveryBridge($container))->registerFromMetadata($scanned);
+ *
+ * assert($container->get(PriceCalculator::class) === $container->get(PriceCalculator::class));
+ * ```
  *
  * References: Spec V4.3.3 §29 (optional ecosystem integration); ADR-011.
  *

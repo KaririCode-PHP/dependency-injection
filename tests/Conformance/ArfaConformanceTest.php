@@ -176,7 +176,7 @@ final class ArfaConformanceTest extends TestCase
         self::assertSame(['version' => '1.3', 'level' => 1], $kariricode['arfa']);
         self::assertSame('5.0', $kariricode['asvs']['version']);
         self::assertContains($kariricode['asvs']['level'], [1, 2, 3]);
-        self::assertSame('4.8.1', $kariricode['spec']);
+        self::assertSame('4.11.0', $kariricode['spec']);
     }
 
     #[Test]

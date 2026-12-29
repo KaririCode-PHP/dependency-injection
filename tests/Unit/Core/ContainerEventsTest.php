@@ -64,6 +64,7 @@ final class ContainerEventsTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aNestedFailureIsReportedOnceForTheRequestedId(): void
     {
         try {
@@ -95,6 +96,7 @@ final class ContainerEventsTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function anUnknownIdIsReportedAsNotFound(): void
     {
         try {

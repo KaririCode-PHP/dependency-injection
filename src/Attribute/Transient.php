@@ -16,8 +16,19 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Transient]
- *     final class CommandHandler {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Transient;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Transient]
+ * final class PlaceOrderHandler {}
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([PlaceOrderHandler::class]);
+ *
+ * assert($container->get(PlaceOrderHandler::class) !== $container->get(PlaceOrderHandler::class));
+ * ```
  *
  * References: Spec V4.3.3 §28.
  *

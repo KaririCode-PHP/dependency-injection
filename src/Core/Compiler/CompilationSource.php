@@ -24,7 +24,20 @@ use Psr\Container\ContainerInterface;
  *
  * Example:
  *
- *     $compiler->compile($container->freeze(), $path);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->bind(Mailer::class, SmtpMailer::class);
+ *
+ * $source = $container->freeze();
+ *
+ * assert($source->resolves(Mailer::class));
+ * assert(!$source->resolves('mailer.dsn'));
+ * ```
  *
  * References: ARFA 1.3 P1; ADR-002, ADR-003, ADR-012.
  *

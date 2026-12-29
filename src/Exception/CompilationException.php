@@ -21,7 +21,21 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     $compiler->compile($container->freeze(), '/read-only/Services.php'); // 3130
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\CompilationException;
+ *
+ * $notADirectory = __FILE__ . '/services.php';   // the parent is a file
+ * $source = (new Container())->freeze();
+ *
+ * try {
+ *     (new ContainerCompiler())->compile($source, $notADirectory);
+ * } catch (CompilationException $refused) {
+ *     assert($refused->path === $notADirectory);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family); kariricode/exception
  * ConfigurationException; ADR-002; ADR-009; ADR-010.

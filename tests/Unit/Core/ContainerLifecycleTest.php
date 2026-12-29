@@ -51,6 +51,7 @@ final class ContainerLifecycleTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function resolvingOutsideTheScopeFails(): void
     {
         $this->container->scoped(RequestContext::class, scope: 'tenant');

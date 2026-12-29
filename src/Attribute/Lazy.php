@@ -18,9 +18,28 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Singleton]
- *     #[Lazy]
- *     final class ReportGenerator {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Lazy;
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * #[Singleton]
+ * #[Lazy]
+ * final class SalesReport
+ * {
+ *     public static int $built = 0;
+ *     public string $title = 'Sales';
+ *     public function __construct() { self::$built++; }
+ * }
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([SalesReport::class]);
+ * $report = $container->get(SalesReport::class);
+ *
+ * assert(SalesReport::$built === 0);
+ * assert($report->title === 'Sales' && SalesReport::$built === 1);
+ * ```
  *
  * References: PHP RFC "Lazy Objects"; ADR-001.
  *

@@ -18,11 +18,37 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Decorator(LoggerInterface::class, priority: 10)]
- *     final class CachingLogger implements LoggerInterface
- *     {
- *         public function __construct(private LoggerInterface $inner) {}
- *     }
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Decorator;
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * interface Mailer { public function send(string $to): string; }
+ *
+ * #[Singleton(id: Mailer::class)]
+ * final class SmtpMailer implements Mailer
+ * {
+ *     public function send(string $to): string { return "sent to {$to}"; }
+ * }
+ *
+ * #[Decorator(Mailer::class, priority: 10)]
+ * final class AuditedMailer implements Mailer
+ * {
+ *     public function __construct(private Mailer $inner) {}
+ *     public function send(string $to): string { return 'audited: ' . $this->inner->send($to); }
+ * }
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([
+ *     SmtpMailer::class,
+ *     AuditedMailer::class,
+ * ]);
+ *
+ * $receipt = $container->get(Mailer::class)->send('ana@example.com');
+ *
+ * assert($receipt === 'audited: sent to ana@example.com');
+ * ```
  *
  * References: Gamma et al., Design Patterns (1994), Decorator.
  *

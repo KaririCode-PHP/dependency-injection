@@ -20,7 +20,26 @@ namespace KaririCode\DependencyInjection\Event;
  *
  * Example:
  *
- *     $listener = static fn(ResolutionFailed $e) => $counter->increment(['code' => $e->code]);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Event\ResolutionFailed;
+ * use KaririCode\DependencyInjection\Exception\NotFoundException;
+ * use Psr\EventDispatcher\EventDispatcherInterface;
+ *
+ * $events = new class implements EventDispatcherInterface {
+ *     public array $dispatched = [];
+ *     public function dispatch(object $event): object { return $this->dispatched[] = $event; }
+ * };
+ * $container = new Container($events);
+ *
+ * try {
+ *     $container->get('mailer');
+ * } catch (NotFoundException) {
+ * }
+ *
+ * $failed = $events->dispatched[0];
+ * assert($failed instanceof ResolutionFailed && $failed->id === 'mailer' && $failed->code === 3110);
+ * ```
  *
  * References: ARFA 1.3 P5; Spec V4.3.3 E-047; PHP-FIG PSR-14; ADR-006.
  *

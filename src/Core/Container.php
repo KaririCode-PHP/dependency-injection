@@ -60,10 +60,26 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $container = new Container();
- *     $container->bind(LoggerInterface::class, FileLogger::class, singleton: true);
- *     $container->instance('mailer.dsn', 'smtp://localhost');
- *     $mailer = $container->get(SmtpMailer::class); // auto-wired
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer
+ * {
+ *     public function __construct(public string $dsn = 'smtp://localhost') {}
+ * }
+ * final class SignupService
+ * {
+ *     public function __construct(public Mailer $mailer) {}
+ * }
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $signup = $container->get(SignupService::class);   // auto-wired
+ *
+ * assert($signup->mailer === $container->get(Mailer::class));
+ * ```
  *
  * References: ARFA 1.3 P1 (immutable bindings, freeze), P4 (PSR-11 and the
  * contract, no protocol types), P5 (PSR-14 events, ADR-006); Spec V4.3.3
@@ -385,9 +401,14 @@ final class Container implements BindableContainer, ContainerInterface
 
     /**
      * Builds a NEW instance with named constructor overrides, bypassing
-     * caches. Aliases are followed and decorators applied.
+     * caches. Aliases are followed and decorators applied, whether the
+     * binding was compiled or not.
      *
      * @param array<string, mixed> $parameters
+     *
+     * @throws BindingException             when $id stands for a factory, which takes no overrides (3101)
+     * @throws NotFoundException            when $id leads to no class that can be built
+     * @throws DependencyInjectionException when a dependency cannot be built
      */
     public function make(string $id, array $parameters = []): mixed
     {
@@ -820,7 +841,7 @@ final class Container implements BindableContainer, ContainerInterface
         $seen = [];
         $current = $id;
 
-        while (($binding = $this->bindings->find($current)) instanceof Binding) {
+        while (($binding = $this->bindings->find($current) ?? $this->compiledBinding($current)) instanceof Binding) {
             $concrete = $binding->concrete;
 
             if (! \is_string($concrete)) {

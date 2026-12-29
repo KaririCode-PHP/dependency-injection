@@ -138,21 +138,35 @@ final class FiberTest extends TestCase
     }
 
     #[Test]
-    public function theScopeOfAFiberIsNotSeenByAnother(): void
+    #[DataProvider('modes')]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
+    public function theScopeOfAFiberIsNotSeenOutsideIt(bool $compiled): void
     {
-        $container = new Container();
-        $container->scoped(RequestContext::class);
-        $owner = new \Fiber(static function () use ($container): void {
-            $container->beginScope('request');
-            \Fiber::suspend();
-        });
-        $owner->start();
+        $container = self::container($compiled, static fn(Container $c) => $c->scoped(RequestContext::class));
+        $owner = self::fiberInsideItsScope($container);
 
+        self::assertFalse($owner->isTerminated());
         self::assertFalse($container->scopes->isActive('request'));
         $this->expectException(ScopeException::class);
         $this->expectExceptionCode(3120);
 
         $container->get(RequestContext::class);
+    }
+
+    #[Test]
+    #[DataProvider('modes')]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
+    public function theScopeOfAFiberIsNotSeenByAnother(bool $compiled): void
+    {
+        $container = self::container($compiled, static fn(Container $c) => $c->scoped(RequestContext::class));
+        $owner = self::fiberInsideItsScope($container);
+        $other = new \Fiber(static fn(): mixed => $container->get(RequestContext::class));
+
+        self::assertFalse($owner->isTerminated());
+        $this->expectException(ScopeException::class);
+        $this->expectExceptionCode(3120);
+
+        $other->start();
     }
 
     #[Test]
@@ -201,6 +215,23 @@ final class FiberTest extends TestCase
         });
 
         self::assertFalse($sameInstance);
+    }
+
+    /**
+     * Returns a suspended Fiber that began 'request' and holds its context.
+     *
+     * @return \Fiber<mixed, mixed, mixed, mixed>
+     */
+    private static function fiberInsideItsScope(Container $container): \Fiber
+    {
+        $owner = new \Fiber(static function () use ($container): void {
+            $container->beginScope('request');
+            $container->get(RequestContext::class);
+            \Fiber::suspend();
+        });
+        $owner->start();
+
+        return $owner;
     }
 
     /** @param \Closure(Container): mixed $configure */

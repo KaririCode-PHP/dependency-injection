@@ -20,7 +20,17 @@ use Psr\Container\NotFoundExceptionInterface;
  *
  * Example:
  *
- *     if (!$container->has(Mailer::class)) { return; } // instead of catching
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\NotFoundException;
+ *
+ * try {
+ *     (new Container())->get('mailer');
+ * } catch (NotFoundException $refused) {
+ *     assert($refused->serviceId === 'mailer');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (NotFound family) and §9.3 (E-036);
  * kariricode/exception NotFoundException; ADR-009; ADR-010;

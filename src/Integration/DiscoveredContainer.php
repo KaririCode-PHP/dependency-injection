@@ -29,8 +29,24 @@ use Psr\EventDispatcher\EventDispatcherInterface;
  *
  * Example:
  *
- *     $container = new DiscoveredContainer([$root . '/src'], $root . '/var/cache/container.php')->load();
- *     Application::create(basePath: $root, environment: $environment, container: $container, providers: $providers)->boot();
+ * ```php
+ * use KaririCode\DependencyInjection\Integration\DiscoveredContainer;
+ *
+ * $directory = sys_get_temp_dir() . '/app-' . getmypid();
+ * mkdir($directory);
+ * $source = '<?php #[\KaririCode\DependencyInjection\Attribute\Singleton] final class Catalog {}';
+ * file_put_contents($directory . '/Catalog.php', $source);
+ * require $directory . '/Catalog.php';   // an application autoloads it
+ *
+ * $discovered = new DiscoveredContainer([$directory], $directory . '/cache/container.php');
+ * $container = $discovered->load();      // scans: there is no compiled file yet
+ * $discovered->compile($container);
+ *
+ * assert($container->get('Catalog')::class === 'Catalog' && is_file($discovered->file));
+ * array_map(unlink(...), [$discovered->file, $directory . '/Catalog.php']);
+ * rmdir($directory . '/cache');
+ * rmdir($directory);
+ * ```
  *
  * References: ADR-011, ADR-013, ADR-014.
  *

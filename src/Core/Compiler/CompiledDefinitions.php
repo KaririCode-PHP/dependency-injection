@@ -22,7 +22,28 @@ use KaririCode\DependencyInjection\Core\Container;
  *
  * Example:
  *
- *     $container = Container::fromCompiled(new CompiledServices());
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $file = sys_get_temp_dir() . '/services-' . getmypid() . '.php';
+ * (new ContainerCompiler())->compile($container->freeze(), $file);
+ * require $file;
+ * unlink($file);
+ * $definitions = new \KaririCode\DependencyInjection\Compiled\CompiledServices();
+ *
+ * assert($definitions instanceof CompiledDefinitions && $definitions->has(Mailer::class));
+ *
+ * $compiled = Container::fromCompiled($definitions);
+ * assert($compiled->get(Mailer::class) instanceof SmtpMailer);
+ * ```
  *
  * References: Symfony DependencyInjection, "Compiling the Container"; ADR-002.
  *

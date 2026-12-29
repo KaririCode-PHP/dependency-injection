@@ -6,15 +6,26 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
-PSR-11 container with auto-wiring, contextual bindings, decorators, scopes, lazy ghosts and compiled definitions.
+PSR-11 container for PHP 8.4: auto-wiring, scopes, decorators, lazy services and definitions compiled to plain PHP.
 
-PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableContainer`: auto-wiring, contextual bindings, decorators, named scopes, deferred providers, native lazy ghosts, PSR-14 events and ahead-of-time compiled definitions.
+Classes that receive their dependencies are easy to test and replace, but
+something has to build them, in the right order and with the right lifetime.
+This container does it: it reads constructor types, applies the bindings you
+register, and can write the whole graph as PHP code for production.
+
+Use it to wire an HTTP application, a console tool or a long-running worker, to
+keep one instance per request or job, to swap an implementation for a single
+consumer or in a test, or to offer the services of your own package through a
+provider. It works alone, in any project that accepts PSR-11, and it is the
+container that kariricode/framework applications boot on. It needs no framework
+and no running service.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -37,11 +48,90 @@ PSR-11 container for PHP 8.4 that implements kariricode/contract's `BindableCont
 
 ## Overview
 
-Component providers type against `KaririCode\Contract\DI\BindableContainer` and `ServiceProvider`; this package is the container behind those contracts. Services are resolved from bindings or by auto-wiring constructors, and the same graph can be compiled into plain PHP (`new \Class(...)`) for production. Runtime and compiled modes are tested against each other.
+A class whose constructor asks for other classes needs no registration: the
+container builds it by its types. You register what types alone cannot say:
+which class stands for an interface, how long an object lives, and which values
+come from the environment. The same graph runs in two modes, resolved by
+reflection while you develop and compiled to plain PHP (`new \Class(...)`) for
+production, and the test suite compares the two.
+
+| You want to | Use | See |
+|---|---|---|
+| build controllers and services from their constructor types | auto-wiring | [Usage](#usage) |
+| choose the implementation of an interface, once or per consumer | bindings, contextual bindings | [Registration](#registration) |
+| keep one instance per request, job or tenant in a worker | named scopes | [Registration](#registration) |
+| add logging or caching around a service without changing it | decorators | [Registration](#registration) |
+| put off the cost of a service that is seldom used | lazy services, deferred providers | [Registration](#registration), [Service providers](#service-providers) |
+| ship a package that registers its own services | a service provider | [Service providers](#service-providers) |
+| declare services on the classes, and scan or compile them | attributes, `container:compile` | [Attributes](#attributes) |
+| resolve services in production without reflection | compiled definitions | [Compiled definitions](#compiled-definitions) |
+
+Component providers type against the `BindableContainer` and `ServiceProvider`
+contracts of kariricode/contract, so the providers of the KaririCode packages
+register here as they are. Reading configuration and environment variables
+stays with the application (kariricode/configurator and kariricode/dotenv do
+that), and so does deciding when a scope begins and ends.
+
+## Features
+
+**Describing services** ([Registration](#registration))
+
+- **Bindings**: a class, an alias, a factory that receives the container, or a
+  ready value of any type. Registering an id twice is refused; replacing it is a
+  separate, explicit call
+  ([ADR-003](docs/adr/ADR-003-immutable-binding-graph.md)).
+- **Lifetimes**: a new object each time (the default), one per container, or one
+  per named scope that you open and close.
+- **Contextual bindings**: another implementation for one consumer.
+- **Injection by id**: `#[Inject]` on a parameter, for the cases in which its
+  type is not enough.
+- **Decorators**: one or more wrappers around a service, ordered by priority.
+- **Tags**: every service with a tag, as a list, for middlewares or handlers.
+- **Lazy services**: PHP 8.4 lazy objects that run the constructor on first use,
+  without generated proxy classes
+  ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
+
+**Using the container**
+
+- **PSR-11**: `get()` and `has()`, with the exceptions that PSR-11 defines.
+- **One-off builds and calls**: build an object with some arguments of your own,
+  or call any function with its dependencies filled in
+  ([Registration](#registration)).
+- **Failures you can act on**: a cycle is reported with its chain, and each
+  exception has a stable code ([Errors](#errors)).
+
+**Organising an application**
+
+- **Service providers**: groups of registrations with a boot step, or deferred
+  until one of their services is first requested
+  ([Service providers](#service-providers)).
+- **Attributes**: lifetime, tags, decorators and laziness declared on the class,
+  registered from a list of names or from a scan
+  ([Attributes](#attributes)).
+
+**Production and diagnosis**
+
+- **Compiled definitions**: class bindings, decorators, scopes and tags written
+  as a PHP class. A class that needs something nothing provides, or a cycle
+  between classes, is refused when you compile
+  ([ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md)).
+- **Fibers**: a container may be shared; a scope belongs to the Fiber that opened
+  it ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
+- **Events**: each build with its duration, and each failure, to any PSR-14
+  dispatcher ([Observability](#observability)).
+- **Building blocks**: the binding registries, the argument resolver, the
+  compiler and the lazy object factory are public types, for tools of your own
+  ([SPEC-001](docs/spec/SPEC-001-dependency-injection.md)).
+
+| Optional integration | Adds |
+|---|---|
+| kariricode/class-discovery | finds the classes with attributes in your directories ([Attributes](#attributes)) |
+| kariricode/console | the `container:compile` command ([In an application](#in-an-application)) |
+| a PSR-14 dispatcher | receives the events ([Observability](#observability)) |
 
 ## Requirements
 
-Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^2.0.2`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
+Requires PHP 8.4, `ext-tokenizer` (enabled by default), `kariricode/contract ^2.11`, `kariricode/exception ^3.0`, `psr/container ^2.0` and `psr/event-dispatcher ^1.0`.
 
 ## Installation
 
@@ -50,6 +140,42 @@ composer require kariricode/dependency-injection
 ```
 
 ## Usage
+
+Save this as `example.php` next to `vendor/` and run `php example.php`. The
+container finds out by itself that `Welcome` needs a `Greeting`, and shares the
+one that was registered:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
+use KaririCode\DependencyInjection\Core\Container;
+
+final readonly class Greeting
+{
+    public function __construct(public string $message) {}
+}
+
+final readonly class Welcome
+{
+    public function __construct(public Greeting $greeting) {}
+}
+
+$container = new Container();
+$container->singleton(Greeting::class, static fn(): Greeting => new Greeting('Hello, KaririCode!'));
+
+$welcome = $container->get(Welcome::class);
+
+assert($welcome->greeting === $container->get(Greeting::class));
+assert($welcome->greeting->message === 'Hello, KaririCode!');
+echo $welcome->greeting->message, PHP_EOL;
+```
+
+It prints `Hello, KaririCode!`. An application binds its interfaces and the
+values that come from the environment:
 
 ```php
 // illustrative — FileLogger, SmtpMailer and the other classes are your application's
@@ -195,13 +321,49 @@ A class of `src/` with `#[Singleton]`, `#[Scoped]` or `#[Transient]` is then a s
 
 ## Performance
 
-A request that boots the compiled container and builds 60 shared services takes 9.3 µs; the same graph takes 9.2 µs in Symfony, 32.5 µs in PHP-DI, 38.3 µs in Nette, 54.5 µs in Pimple and 286.6 µs in Laravel. A request to an application of 301 services takes 18.4 µs, and 20.9 µs in Symfony (PHP 8.4.28, OPcache, JIT off, 2-core VM). [benchmarks/competition](benchmarks/competition/README.md) has the other operations, the protocol and how to run it; compare columns, not runs. In a whole application under PHP-FPM, whose pipeline asks the container for its middlewares, it serves 3,261 requests per second, Symfony 3,564, Nette 3,350, PHP-DI 3,264 and Laravel 2,391: [benchmarks/application](benchmarks/application/README.md) says why, and gives latency and memory on PHP 8.4 and 8.5. `composer bench` compares the runtime and the compiled container ([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)). `composer perf-cachegrind` (kcode perf:cachegrind, where Valgrind is installed) counts the instructions of the same operations in [tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and fails when they grow more than 1% over the baseline committed in [tools/quality/devkit-instructions.json](tools/quality/devkit-instructions.json).
+These numbers compare containers on the same graph, each set up as its
+documentation recommends for production. Compare columns, not runs.
+
+| Container | Boot and build 60 services | Request to an application of 301 services | Requests/s of an application under PHP-FPM |
+|---|---:|---:|---:|
+| KaririCode | 9.3 µs | 18.4 µs | 3,261 |
+| Symfony 8.2.2 | 9.2 µs | 20.9 µs | 3,564 |
+| Nette 3.2.9 | 38.3 µs | 68.5 µs | 3,350 |
+| PHP-DI 7.1.2 | 32.5 µs | 52.2 µs | 3,264 |
+| Pimple 3.6.2 | 54.5 µs | 126.8 µs | — |
+| Laravel 13.48.0 | 286.6 µs | 536.1 µs | 2,391 |
+
+- The first two columns are KaririCode 5.3.0 on PHP 8.4.28, OPcache on, JIT off,
+  on a 2-core VM. [benchmarks/competition](benchmarks/competition/README.md) has
+  the other operations, the protocol and how to run it.
+- The last column is the code that follows 5.3.2 on PHP 8.4.29, in an
+  application whose pipeline asks the container for its middlewares.
+  [benchmarks/application](benchmarks/application/README.md) explains the
+  differences, and gives latency and memory on PHP 8.4 and 8.5.
+- Without compiling, KaririCode takes 264.1 µs and 534.9 µs in the first two
+  columns: compile for production.
+
+`composer bench` compares the runtime and the compiled container on your machine
+([SPEC-001 §11](docs/spec/SPEC-001-dependency-injection.md)).
+`composer perf-cachegrind`, where Valgrind is installed, counts the instructions
+of the operations in
+[tools/quality/devkit-instructions.php](tools/quality/devkit-instructions.php) and
+fails when they grow more than 1% over the
+[committed baseline](tools/quality/devkit-instructions.json).
 
 ## Limits
 
+- Dependencies enter through constructors, factories and the parameters of
+  `call()`; properties and setters are not injected. A parameter with a scalar or
+  a union type needs `#[Inject]`, a factory, a default value or an argument of
+  yours; without one, a nullable parameter receives null and any other throws ([SPEC-001 §2](docs/spec/SPEC-001-dependency-injection.md)).
+- Compiled definitions do not follow the source: compile again on each
+  deployment, or a changed constructor meets the old code. `DiscoveredContainer`
+  scans the directories at every boot while the compiled file is missing
+  ([ADR-014](docs/adr/ADR-014-the-container-of-an-application.md)).
 - `lazy()` takes only instantiable user-defined classes: a factory or a pre-built instance cannot be lazy ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
-- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
+- The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). Lazy services, and those with an argument that only the running application knows, are still built by reflection. What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
 - Fibers may share a container: a scope belongs to the Fiber that began it, and two of them may each run the constructor of a shared service that suspends, though both get the same object. A Swoole coroutine is not a Fiber: build the shared services before sharing the container ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
 - There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 
@@ -224,44 +386,49 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | DI 3100–3169 |
 
 The ASVS 5.0 requirements, one by one, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The records of earlier
+versions stay in [docs/quality](docs/quality).
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The one type tagged `@internal` is implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 5.4.0 makes one exception, because the object came out wrong: in a compiled container `make()` refuses a class that is bound to the id of a factory or of an `instance()` value, as the container that is not compiled always did ([ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md)). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-| Gate (Spec 4.8.1 §29.1) | Command | Budget |
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
+(`kcode`). Install once the release that [ci.yml](.github/workflows/ci.yml) pins
+by version and SHA-256, then run:
+
+```bash
+composer install     # the runtime, from composer.lock
+kcode init           # the toolchain pinned in devkit.php, into .kcode/
+composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
+composer bench       # the runtime and the compiled container, compared
+```
+
+| Gate (Spec 4.11.0 §29.1) | Command | Budget |
 |---|---|---|
 | Tests (unit, integration, conformance) | `composer test` | all pass |
 | Static analysis | `composer phpstan` · `composer psalm` | level max · level 1 |
 | Coding standard | `composer cs-check` | PER-CS 3.0 |
 | Complexity | `composer complexity` | §13 budgets; one accepted breach (ADR-008) |
 | Mutation testing | `composer mutation` | MSI ≥ 80 |
-| Security | `composer security` | audit of the runtime and toolchain locks, secret scan |
+| Security | `composer security` | audit of the runtime and toolchain locks, secret scan, fail-closed tests |
 | Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) |
 | Instruction counts | `composer perf-cachegrind` | each lane within 1% of its baseline (§13.4; ADR-010) |
 
-CI also runs `kcode spec:check` and `kcode docs:examples:run`, the checks of §29.1 that have no Composer script here; `composer perf-cachegrind` needs Valgrind, which CI does not install. The measured results of 5.1.0 are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
-
-```bash
-composer install     # the runtime, from composer.lock
-kcode init           # the toolchain pinned in devkit.php, into .kcode/
-composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
-composer bench
-```
+CI also runs `kcode spec:check` and `kcode docs:examples:run`, the checks of §29.1 that have no Composer script here; `composer perf-cachegrind` needs Valgrind, which CI does not install. The measured results are in [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 ## Documentation
 
@@ -278,6 +445,12 @@ composer bench
 | [ADR-008](docs/adr/ADR-008-toolchain-through-kcode.md) | The toolchain through KaririCode Devkit |
 | [ADR-009](docs/adr/ADR-009-exceptions-and-the-di-code-block.md) | Exceptions on the kariricode/exception bases, codes in `DiCode` |
 | [ADR-010](docs/adr/ADR-010-specification-4.8.1-failures-and-lanes.md) | Specification 4.8.1: one rule per named constructor, typed failure data, two lane modes |
+| [ADR-011](docs/adr/ADR-011-discovered-services-are-one-batch.md) | Discovered services are checked as one batch |
+| [ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md) | The graph is checked before it is compiled |
+| [ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md) | Compiled services build each other, and Fibers share a container |
+| [ADR-014](docs/adr/ADR-014-the-container-of-an-application.md) | The container of an application |
+| [ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md) | Compiled services are built in place |
+| [Documentation index](docs/README.md) | Every document, quality records included |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | |
 
 ## Security

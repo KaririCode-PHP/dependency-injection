@@ -162,6 +162,7 @@ final class CompiledContainerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aCycleThroughAFactoryIsDetectedAtRunTime(): void
     {
         $factory = static function (Container $c): ServiceB {

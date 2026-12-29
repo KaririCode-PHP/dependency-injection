@@ -20,7 +20,22 @@ use KaririCode\Exception\ContainerException as ContainerFailure;
  *
  * Example:
  *
- *     $container->beginScope('request'); // a second call throws 3121
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\DiCode;
+ * use KaririCode\DependencyInjection\Exception\ScopeException;
+ *
+ * $container = new Container();
+ * $container->beginScope('request');
+ *
+ * try {
+ *     $container->beginScope('request');
+ * } catch (ScopeException $refused) {
+ *     assert($refused->getCode() === DiCode::ScopeAlreadyActive->value);
+ *     assert($refused->scope === 'request');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (ContainerFailure family) and §12;
  * kariricode/exception ContainerException; ADR-009; ADR-010.

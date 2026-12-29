@@ -106,6 +106,7 @@ final class ExceptionHierarchyTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function foreignMessagesAreNotCopied(): void
     {
         $cause = new \RuntimeException('password=hunter2 for alice@example.com');

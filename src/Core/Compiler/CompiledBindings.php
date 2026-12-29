@@ -20,8 +20,27 @@ use KaririCode\DependencyInjection\Core\Binding\Binding;
  *
  * Example:
  *
- *     $definitions->binding(LoggerInterface::class)?->scope; // Scope::Singleton
- *     $definitions->autowires(OrderService::class); // a constructor asks for it, nothing binds it
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\Scope;
+ * use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $file = sys_get_temp_dir() . '/services-' . getmypid() . '.php';
+ * (new ContainerCompiler())->compile($container->freeze(), $file);
+ * require $file;
+ * unlink($file);
+ * $definitions = new \KaririCode\DependencyInjection\Compiled\CompiledServices();
+ *
+ * assert($definitions instanceof CompiledBindings);
+ * assert($definitions->binding(Mailer::class)?->scope === Scope::Singleton);
+ * ```
  *
  * References: ADR-013.
  *

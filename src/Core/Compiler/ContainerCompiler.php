@@ -10,8 +10,9 @@ use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 
 /**
- * Turns a frozen service graph into a PHP class implementing
- * CompiledDefinitions.
+ * Writes the service graph of an application as a PHP class, so production
+ * builds its services from plain code instead of reading constructors by
+ * reflection. The class implements CompiledDefinitions.
  *
  * Class bindings whose constructor arguments are known at build time compile
  * to `new \Class(...)`; an argument that depends on runtime state (closure
@@ -30,7 +31,20 @@ use KaririCode\DependencyInjection\Exception\CompilationException;
  *
  * Example:
  *
- *     new ContainerCompiler()->compile($container->freeze(), __DIR__ . '/var/cache/CompiledServices.php');
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Mailer {}
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * $container->singleton(Mailer::class, SmtpMailer::class);
+ *
+ * $code = (new ContainerCompiler())->generate($container->freeze(), 'AppServices');
+ *
+ * assert(str_contains($code, 'class AppServices implements'));
+ * ```
  *
  * References: PHP-DI 6, "compiled container"; Symfony DependencyInjection
  * PhpDumper; ADR-002.
@@ -165,6 +179,8 @@ final class ContainerCompiler
         $temporary = $outputPath . '.' . bin2hex(random_bytes(6)) . '.tmp';
 
         if (false === file_put_contents(filename: $temporary, data: $code, flags: LOCK_EX)) {
+            is_file($temporary) && unlink($temporary);
+
             throw CompilationException::temporaryFileNotWritten($outputPath);
         }
 

@@ -16,7 +16,18 @@ namespace KaririCode\DependencyInjection\Core\Binding;
  *
  * Example:
  *
- *     $isFactory = ConcreteKind::Factory === $binding->kind;
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Binding\Binding;
+ * use KaririCode\DependencyInjection\Core\Binding\ConcreteKind;
+ *
+ * final class SystemClock {}
+ *
+ * $byClass = new Binding('clock', SystemClock::class);
+ * $byFactory = new Binding('now', static fn (): int => 1_700_000_000);
+ *
+ * assert($byClass->kind === ConcreteKind::ClassName);
+ * assert($byFactory->kind === ConcreteKind::Factory);
+ * ```
  *
  * References: Spec V4.3.3 §10, E-003.
  *

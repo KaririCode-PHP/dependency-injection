@@ -19,7 +19,23 @@ use Psr\Container\ContainerInterface;
  *
  * Example:
  *
- *     $container->when(ApiController::class)->needs(CacheInterface::class)->give(RedisCache::class);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Container;
+ *
+ * interface Store {}
+ * final class DiskStore implements Store {}
+ * final class MemoryStore implements Store {}
+ * final class ReportController
+ * {
+ *     public function __construct(public Store $store) {}
+ * }
+ *
+ * $container = new Container();
+ * $container->bind(Store::class, DiskStore::class);
+ * $container->when(ReportController::class)->needs(Store::class)->give(MemoryStore::class);
+ *
+ * assert($container->get(ReportController::class)->store instanceof MemoryStore);
+ * ```
  *
  * References: Spec V4.3.3 §8.5 (fail fast).
  *

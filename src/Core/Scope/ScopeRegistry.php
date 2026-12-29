@@ -28,9 +28,18 @@ use KaririCode\DependencyInjection\Exception\ScopeException;
  *
  * Example:
  *
- *     $scopes->begin('request');
- *     $context = $scopes->remember('request', RequestContext::class, fn() => new RequestContext());
- *     $scopes->end('request');
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
+ *
+ * $scopes = new ScopeRegistry();
+ * $scopes->begin('request');
+ *
+ * $cart = $scopes->remember('request', 'cart', static fn (): object => new stdClass());
+ *
+ * assert($scopes->find('request', 'cart') === $cart);
+ * $scopes->end('request');
+ * assert(!$scopes->isActive('request'));
+ * ```
  *
  * References: Spec V4.3.3 §12 (concurrency and state safety); ADR-013.
  *

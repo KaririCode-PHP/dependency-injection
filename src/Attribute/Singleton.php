@@ -19,8 +19,21 @@ namespace KaririCode\DependencyInjection\Attribute;
  *
  * Example:
  *
- *     #[Singleton(id: LoggerInterface::class)]
- *     final class FileLogger implements LoggerInterface {}
+ * ```php
+ * use KaririCode\DependencyInjection\Attribute\Singleton;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Integration\ClassDiscoveryBridge;
+ *
+ * interface Mailer {}
+ *
+ * #[Singleton(id: Mailer::class)]
+ * final class SmtpMailer implements Mailer {}
+ *
+ * $container = new Container();
+ * (new ClassDiscoveryBridge($container))->registerFromClassNames([SmtpMailer::class]);
+ *
+ * assert($container->get(Mailer::class) === $container->get(Mailer::class));
+ * ```
  *
  * References: Spec V4.3.3 §28 (attributes as metadata); ADR-003.
  *

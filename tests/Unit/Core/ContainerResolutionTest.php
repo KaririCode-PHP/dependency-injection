@@ -253,6 +253,7 @@ final class ContainerResolutionTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aFailedResolutionReleasesTheCycleGuard(): void
     {
         $this->container->bind('flaky', static fn(): never => throw new \RuntimeException('down'));
@@ -278,6 +279,7 @@ final class ContainerResolutionTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function detectsCyclesThroughAutowiring(): void
     {
         $this->expectException(CircularDependencyException::class);
@@ -288,6 +290,7 @@ final class ContainerResolutionTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function detectsCyclesThroughFactories(): void
     {
         $this->container->singleton('a', static fn(Container $c): mixed => $c->get('b'));
@@ -300,6 +303,7 @@ final class ContainerResolutionTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function detectsCyclesThroughAliases(): void
     {
         $this->container->bind('x', 'y');

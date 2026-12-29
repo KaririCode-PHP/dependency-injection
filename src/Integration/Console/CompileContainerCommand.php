@@ -31,7 +31,25 @@ use KaririCode\DependencyInjection\Integration\DiscoveredContainer;
  *
  * Example:
  *
- *     php bin/console container:compile
+ * ```php
+ * use KaririCode\Console\Core\Input\ArrayInput;
+ * use KaririCode\Console\Core\Output\BufferedOutput;
+ * use KaririCode\Console\Enum\ExitCode;
+ * use KaririCode\DependencyInjection\Integration\Console\CompileContainerCommand;
+ * use KaririCode\DependencyInjection\Integration\DiscoveredContainer;
+ *
+ * $directory = sys_get_temp_dir() . '/app-' . getmypid();
+ * mkdir($directory);
+ * $discovered = new DiscoveredContainer([$directory], $directory . '/container.php');
+ * $command = new CompileContainerCommand($discovered, $discovered->load());
+ * $output = new BufferedOutput();
+ *
+ * $exit = $command->execute(new ArrayInput(), $output);   // bin/console container:compile
+ *
+ * assert($exit === ExitCode::Success && is_file($directory . '/container.php'));
+ * unlink($directory . '/container.php');
+ * rmdir($directory);
+ * ```
  *
  * References: ADR-014; kariricode/console Command.
  *

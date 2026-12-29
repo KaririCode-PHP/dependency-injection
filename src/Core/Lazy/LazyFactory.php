@@ -23,7 +23,21 @@ namespace KaririCode\DependencyInjection\Core\Lazy;
  *
  * Example:
  *
- *     $report = $factory->lazyConstruct(Report::class, fn(): array => [$logger]);
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Lazy\LazyFactory;
+ *
+ * final class Invoice
+ * {
+ *     public int $totalCents;
+ *     public function __construct(int $cents) { $this->totalCents = $cents; }
+ * }
+ *
+ * $factory = new LazyFactory();
+ * $invoice = $factory->lazyConstruct(Invoice::class, static fn (): array => [4990]);
+ *
+ * assert($factory->isLazy($invoice));
+ * assert($invoice->totalCents === 4990 && !$factory->isLazy($invoice));
+ * ```
  *
  * References: PHP RFC "Lazy Objects"; ADR-001.
  *

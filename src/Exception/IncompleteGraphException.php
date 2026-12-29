@@ -20,8 +20,24 @@ use KaririCode\Exception\ConfigurationException as ConfigurationFailure;
  *
  * Example:
  *
- *     $container->bind('mailer', SmtpMailer::class); // __construct(string $dsn)
- *     $compiler->compile($container->freeze(), $path); // 3134, $dsn
+ * ```php
+ * use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
+ * use KaririCode\DependencyInjection\Core\Container;
+ * use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
+ *
+ * final class SmtpMailer { public function __construct(string $dsn) {} }
+ *
+ * $container = new Container();
+ * $container->bind('mailer', SmtpMailer::class);
+ * $source = $container->freeze();
+ *
+ * try {
+ *     (new ContainerCompiler())->generate($source);
+ * } catch (IncompleteGraphException $refused) {
+ *     assert($refused->parameter === 'dsn');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: Specification 4.8.1 §8.4 (Configuration family, one code per
  * class); kariricode/exception ConfigurationException; ADR-009; ADR-012.

@@ -6,15 +6,15 @@
 composer install     # the runtime, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of the runtime and toolchain locks, secret scan
+composer security    # validate, audit of the runtime and toolchain locks, secret scan, fail-closed tests
 ```
 
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
 installs the tools and runs this repository's configs (ADR-008). Install
-1.3.1 and check it against its published SHA-256. Mutation testing needs
-pcov or Xdebug.
+once the release that `.github/workflows/ci.yml` pins by version and SHA-256.
+Mutation testing needs pcov or Xdebug.
 
-## Gates (KaririCode Spec V4.3.3 §29.1)
+## Gates (KaririCode Spec V4.11.0 §29.1)
 
 | Script | Passes when |
 |---|---|
@@ -24,11 +24,14 @@ pcov or Xdebug.
 | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 (`tools/complexity-baseline.json` may only shrink) |
 | `composer test` / `composer test-conformance` | green |
 | `composer mutation` | MSI ≥ 80 |
-| `composer security` | valid manifest, no advisories, no secrets |
+| `composer security` | valid manifest, no advisories, no secrets, fail-closed tests green |
 
-Update `docs/quality/QD-V433-COMPLIANCE.md` when a gate result changes.
+The last step of `composer security`, `kcode test --group=fail-closed`, runs the
+tests that inject a fault and expect a refusal.
 
-## Rules (ARFA 1.3 Level 1 · Spec V4.3.3)
+When a gate result changes, update the newest record in `docs/quality/`.
+
+## Rules (ARFA 1.3 Level 1 · Spec V4.11.0)
 
 - `declare(strict_types=1)`; one symbol per file; concrete classes `final`;
   value objects, events and attributes `final readonly`; enums pure, except
