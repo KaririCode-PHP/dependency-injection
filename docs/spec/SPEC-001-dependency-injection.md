@@ -8,7 +8,7 @@
 |---|---|
 | Package | `kariricode/dependency-injection` |
 | Specification | KaririCode Specification 4.11.0 |
-| ARFA | 1.3, Level 1 (Structural): P1, P4, P5 |
+| ARFA | 1.3, Level 1 (Core): P1, P4, P5 |
 | ASVS | OWASP ASVS 5.0, Level 2 (declared; requirement map in [SECURITY.md](../../SECURITY.md)) |
 | Contract | `kariricode/contract ^2.11` — `DI\BindableContainer`, `DI\ServiceProvider`, exception families |
 | PSR | PSR-11 (`provide: psr/container-implementation 1.0\|2.0`), PSR-14 events |

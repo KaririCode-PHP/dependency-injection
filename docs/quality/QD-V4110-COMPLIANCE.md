@@ -40,7 +40,7 @@ Complexity accepts 1 legacy breach (§13.2), listed in `tools/complexity-baselin
 ## Reproduction
 
 [CI run 52423308822](https://github.com/KaririCode-PHP/dependency-injection/actions/runs/52423308822) ran every check above except coverage and the instruction counts,
-which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`.
+which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`. Xdebug 3.4.5 had one correction there, a bounds check that it lacks when a generator resumes and without which it can end the process.
 The instruction counts ran in a container without network, with Valgrind 3.24.0 and PHP 8.4.28, the build of the baseline.
 
 ## Not automated
