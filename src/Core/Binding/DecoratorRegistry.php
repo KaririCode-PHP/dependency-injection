@@ -81,7 +81,7 @@ final class DecoratorRegistry
      *
      * @internal
      *
-     * @since 5.3.3
+     * @since 5.4.0
      */
     public function restore(string $serviceId, string $decoratorClass, int $priority): void
     {

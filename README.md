@@ -401,7 +401,7 @@ versions stay in [docs/quality](docs/quality).
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 5.4.0 makes one exception, because the object came out wrong: in a compiled container `make()` refuses a class that is bound to the id of a factory or of an `instance()` value, as the container that is not compiled always did ([ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md)). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -413,7 +413,7 @@ by version and SHA-256, then run:
 composer install     # the runtime, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
 composer bench       # the runtime and the compiled container, compared
 ```
 
@@ -424,7 +424,7 @@ composer bench       # the runtime and the compiled container, compared
 | Coding standard | `composer cs-check` | PER-CS 3.0 |
 | Complexity | `composer complexity` | §13 budgets; one accepted breach (ADR-008) |
 | Mutation testing | `composer mutation` | MSI ≥ 80 |
-| Security | `composer security` | audit of the runtime and toolchain locks, secret scan |
+| Security | `composer security` | audit of the runtime and toolchain locks, secret scan, fail-closed tests |
 | Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) |
 | Instruction counts | `composer perf-cachegrind` | each lane within 1% of its baseline (§13.4; ADR-010) |
 

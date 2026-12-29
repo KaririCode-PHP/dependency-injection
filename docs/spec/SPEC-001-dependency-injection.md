@@ -2,7 +2,7 @@
 
 ## Version
 
-4.0.0 — 2026-11-27
+5.4.0 — 2026-12-28 (4.0.0: 2026-11-27)
 
 | Field | Value |
 |---|---|
@@ -262,7 +262,10 @@ The conformance suite fails on each rule it checks: six planted violations were 
 
 ---
 
-## 10. Quality Gates (measured 2026-11-27, PHP 8.4.28)
+## 10. Quality Gates
+
+Results of version 4.0.0, measured on 2026-11-27 with PHP 8.4.28. Those of 5.4.0
+are in [QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md).
 
 | Gate | Result |
 |---|---|
@@ -283,7 +286,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 
 ## 11. Performance
 
-`composer bench`: median of 7 runs × 300,000 `get()` calls, 2-core VM, PHP 8.4.28, OPcache on, no coverage extension. Ranges cover two JIT-off runs.
+`composer bench` with version 5.2.0: median of 7 runs × 300,000 `get()` calls, 2-core VM, PHP 8.4.28, OPcache on, no coverage extension. Ranges cover two JIT-off runs.
 
 | Scenario | JIT off: runtime → compiled | JIT tracing: runtime → compiled |
 |---|---|---|
@@ -302,7 +305,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 - **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
 - **Decorators** apply to instances created after registration.
 - **Compiled mode**: factories, pre-built objects, closure contextual bindings and `instance()` values are runtime-only (`missingRuntimeBindings()`).
-- **Cross-component**: kariricode/cli's `ContainerInspector` looks for `getBindings()`/`isSingleton()`; it should read `$container->bindings->all()`.
+- **Cross-component**: the `inspect:container` command of kariricode/cli reads a `BindingSource`. This package has none; an application writes one over `$container->bindings->all()`.
 
 ---
 
@@ -321,8 +324,8 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **48** | 5 302 lines |
-| tests | 95 | 32 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **49** | 42 types tagged `@api`, 7 `@internal` |
+| tests | 119 | 36 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 

@@ -1,5 +1,9 @@
 # Dependency Injection maintenance candidate
 
+> This record was written while the version after 5.3.2 was prepared, on the revisions it
+> names. It is history: that version was released as 5.4.0, and
+> [QD-V4110-COMPLIANCE](QD-V4110-COMPLIANCE.md) holds the gates and the decisions of the release.
+
 The latest published release is 5.3.2 at `65a43e7618f3be338ffd644180db87640ec4ec06`.
 Main `82ac9f8f9ab40e4ea62c7dc1413f04bb98bfca23` contains the subsequent
 benchmark, test and compiled-boot work. Draft PR #29 starts from that main;

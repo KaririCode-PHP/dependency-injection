@@ -6,7 +6,7 @@
 composer install     # the runtime, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of the runtime and toolchain locks, secret scan
+composer security    # validate, audit of the runtime and toolchain locks, secret scan, fail-closed tests
 ```
 
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
@@ -24,10 +24,10 @@ Mutation testing needs pcov or Xdebug.
 | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 (`tools/complexity-baseline.json` may only shrink) |
 | `composer test` / `composer test-conformance` | green |
 | `composer mutation` | MSI ≥ 80 |
-| `composer security` | valid manifest, no advisories, no secrets |
+| `composer security` | valid manifest, no advisories, no secrets, fail-closed tests green |
 
-`kcode test --group=fail-closed` runs the tests that inject a fault and expect
-a refusal.
+The last step of `composer security`, `kcode test --group=fail-closed`, runs the
+tests that inject a fault and expect a refusal.
 
 When a gate result changes, update the newest record in `docs/quality/`.
 

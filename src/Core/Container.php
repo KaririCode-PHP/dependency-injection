@@ -405,6 +405,10 @@ final class Container implements BindableContainer, ContainerInterface
      * binding was compiled or not.
      *
      * @param array<string, mixed> $parameters
+     *
+     * @throws BindingException             when $id stands for a factory, which takes no overrides (3101)
+     * @throws NotFoundException            when $id leads to no class that can be built
+     * @throws DependencyInjectionException when a dependency cannot be built
      */
     public function make(string $id, array $parameters = []): mixed
     {

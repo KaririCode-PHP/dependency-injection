@@ -14,6 +14,7 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
   `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
   built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+  The command `container:compile` needs `kariricode/console` 7.1 or later, the first version that accepts 3.0.
 - **A large application that is compiled boots faster** (ADR-015). Registering a
   factory no longer costs more the more services there are: with 3,000 of them
   a request boots with 64% fewer instructions. The class of a decorator is
@@ -32,8 +33,11 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 - **`make()` follows the bindings of a compiled container**, as it does in
   development. It threw `NotFoundException` (3110) for an interface or an alias,
-  and built the class itself when the class was bound to another. Definitions
-  compiled by 5.1 or older do not hold their bindings: compile them again.
+  and built the class itself when the class was bound to another. A class bound
+  to the id of a factory is therefore refused there too (3101), and one bound to
+  the id of an `instance()` value as well (3110): ask for them with `get()`.
+  Definitions compiled by 5.1 or older do not hold their bindings: compile them
+  again.
 - `ContainerCompiler::compile()` deletes its temporary file when the disk is full.
 
 ### Documentation
