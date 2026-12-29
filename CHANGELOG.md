@@ -2,6 +2,15 @@
 
 All notable changes to `kariricode/dependency-injection`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Documentation
+
+- SECURITY.md has a section on the supply chain: the runtime dependencies, the locks and
+  what CI and a release check.
+- SPEC-001 calls ARFA level 1 by its name in the standard, Core.
+- The quality record names the correction that Xdebug had when it counted the branches.
+
 ## [5.4.1] — 2026-12-29
 
 ### Performance

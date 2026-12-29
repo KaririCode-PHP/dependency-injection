@@ -53,6 +53,20 @@ acknowledged within 7 days and triaged within 14, in private, and disclosure is
 coordinated. A stricter deadline of another policy comes first. An exception
 records its reason, the mitigation, an owner and an expiry date.
 
+## Supply chain
+
+- Runtime dependencies: `kariricode/contract` (shared interfaces),
+  `kariricode/exception` (the bases of the exceptions), `psr/container`,
+  `psr/event-dispatcher` and the PHP extension tokenizer. The application installs
+  `kariricode/class-discovery` and `kariricode/console` for the bridge and the commands
+  that need them.
+- `composer.lock` and `devkit.lock` are committed. `composer security` audits the
+  runtime and the toolchain, scans the tree for secrets and runs the fail-closed tests.
+- `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build artifact.
+- CI checks the SHA-256 of KaririCode DevKit before it runs, pins every action by its
+  full commit SHA and runs the dependency review on pull requests.
+- Each release is a signed tag (Specification 4.11.0 §32.2).
+
 ## ASVS 5.0 requirement map
 
 The target is level 2 (`extra.kariricode.asvs`). ASVS verifies applications, so each
