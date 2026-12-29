@@ -242,7 +242,9 @@ final class Container implements BindableContainer, ContainerInterface
     {
         $this->forget($abstract);
         $this->instances[$abstract] = $value;
-        $this->replaceCompiled($abstract);
+        if (null !== $this->compiled) {
+            $this->replaceCompiled($abstract);
+        }
     }
 
     /**

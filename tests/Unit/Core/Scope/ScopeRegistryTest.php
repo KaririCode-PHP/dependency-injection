@@ -96,6 +96,42 @@ final class ScopeRegistryTest extends TestCase
     }
 
     #[Test]
+    public function forgettingBeforeTheFirstScopeDoesNotAffectLaterInstances(): void
+    {
+        $this->scopes->forget('svc');
+        $this->scopes->begin('request');
+        $value = $this->scopes->remember('request', 'svc', static fn(): \stdClass => new \stdClass());
+
+        self::assertSame($value, $this->scopes->find('request', 'svc'));
+        $this->scopes->forget('svc');
+        self::assertFalse($this->scopes->has('request', 'svc'));
+    }
+
+    #[Test]
+    public function forgettingAfterEndRejectsAnInFlightFactoryWhenTheScopeReopens(): void
+    {
+        $this->scopes->begin('request');
+        $old = new \stdClass();
+        $fiber = new \Fiber(fn(): mixed => $this->scopes->remember(
+            'request',
+            'svc',
+            static function () use ($old): \stdClass {
+                \Fiber::suspend();
+
+                return $old;
+            },
+        ));
+        $fiber->start();
+        $this->scopes->end('request');
+        $this->scopes->forget('svc');
+        $this->scopes->begin('request');
+        $fiber->resume();
+
+        self::assertSame($old, $fiber->getReturn());
+        self::assertFalse($this->scopes->has('request', 'svc'));
+    }
+
+    #[Test]
     #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function accessToInactiveScopeIsRejected(): void
     {

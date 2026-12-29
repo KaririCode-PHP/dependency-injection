@@ -58,6 +58,9 @@ final class ScopeRegistry
     /** @var \WeakMap<object, self>|null The scopes that each Fiber began. */
     private ?\WeakMap $fibers = null;
 
+    /** Whether this registry has ever held a scope; an earlier factory may still be running. */
+    private bool $opened = false;
+
     // ── Lifecycle ────────────────────────────────────────────────────────
 
     public function begin(string $scope): void
@@ -137,6 +140,10 @@ final class ScopeRegistry
     /** Drops the cached instance of $id from every scope. */
     public function forget(string $id): void
     {
+        if (! $this->opened && null === $this->fibers) {
+            return;
+        }
+
         $this->forgotten[$id] = ($this->forgotten[$id] ?? 0) + 1;
 
         foreach (array_keys($this->instances) as $scope) {
@@ -172,6 +179,7 @@ final class ScopeRegistry
             throw ScopeException::alreadyActive($scope);
         }
 
+        $this->opened = true;
         $this->instances[$scope] = [];
     }
 

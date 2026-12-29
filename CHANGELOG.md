@@ -4,6 +4,13 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Performance
+
+- Avoid unnecessary compiled-definition lookup when registering an instance in
+  an uncompiled container, and skip scope invalidation bookkeeping before any
+  scope has existed. Invalidation of active scopes and in-flight factories
+  remains unchanged; Fiber-owned scopes continue to be invalidated.
+
 ## [5.4.0] — 2026-12-28
 
 ### Changed
