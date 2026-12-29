@@ -1,5 +1,7 @@
 # QD-V4110-COMPLIANCE: kariricode/dependency-injection
 
+For the 5.4.1 corrective patch, see [QD-V4110-PATCH-541](QD-V4110-PATCH-541.md).
+
 Quality record of version 5.4.0 against KaririCode Specification 4.11.0 (§29.4).
 The gates ran on 2026-12-28 on revision [`bb4840f18`](https://github.com/KaririCode-PHP/dependency-injection/commit/bb4840f18c733561ac1dd20029d1ac4fc83a597d),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256

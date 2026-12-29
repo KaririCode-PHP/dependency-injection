@@ -2,7 +2,7 @@
 
 All notable changes to `kariricode/dependency-injection`. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [5.4.1] — 2026-12-29
 
 ### Performance
 
