@@ -321,6 +321,12 @@ A class of `src/` with `#[Singleton]`, `#[Scoped]` or `#[Transient]` is then a s
 
 ## Performance
 
+Version 5.4.1 avoids redundant compiled-definition lookup in uncompiled
+containers and scope invalidation bookkeeping before the first scope. The
+container still invalidates active scopes, including Fiber-owned scopes and
+instances whose factories are already running. No change to the public API
+or application configuration is needed.
+
 These numbers compare containers on the same graph, each set up as its
 documentation recommends for production. Compare columns, not runs.
 
