@@ -83,6 +83,8 @@ final class CompiledEquivalenceTest extends TestCase
         yield 'an id that was replaced' => [static fn(Container $container) => $container->replace(LoggerInterface::class, CustomLogger::class), 'log'];
         yield 'an id that a factory took' => [static fn(Container $container) => $container->replace(LoggerInterface::class, static fn(): FileLogger => new FileLogger()), 'log'];
         yield 'an id with a value' => [static fn(Container $container) => $container->instance(LoggerInterface::class, new CustomLogger()), LoggerInterface::class];
+        yield 'a value that nothing was compiled for' => [static fn(Container $container) => $container->instance('settings', []), 'settings'];
+        yield 'an alias that was bound to another id' => [static fn(Container $container) => $container->replace('log', SimpleService::class), 'log'];
     }
 
     /** @param \Closure(Container): mixed $change */

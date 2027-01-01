@@ -9,6 +9,7 @@ use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\BindingException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
+use KaririCode\DependencyInjection\Provider\DeferredProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\AbstractService;
 use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
@@ -18,11 +19,14 @@ use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
 use KaririCode\DependencyInjection\Tests\Fixture\PrivateConstructorService;
+use KaririCode\DependencyInjection\Tests\Fixture\Provider\DeferredMailProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithDefaults;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 
 final class ContainerInvocationTest extends TestCase
 {
@@ -152,5 +156,48 @@ final class ContainerInvocationTest extends TestCase
                 self::assertSame($code, $exception->getCode());
             }
         }
+    }
+
+    /** @return iterable<string, array{string}> ids that has() knows and get() gives a value for */
+    public static function idsOfValues(): iterable
+    {
+        yield 'a value' => ['settings'];
+        yield 'an alias of it' => ['options'];
+        yield 'an object for an interface' => [DeferredProvider::class];
+        yield 'an object for a class that cannot be built' => [AbstractService::class];
+        yield 'the container itself' => [ContainerInterface::class];
+    }
+
+    /** 3110 said that the id is not in the container. */
+    #[DataProvider('idsOfValues')]
+    #[Test]
+    public function makeSaysThatAValueTakesNoOverrides(string $id): void
+    {
+        $this->container->instance('settings', ['format' => 'pdf']);
+        $this->container->bind('options', 'settings');
+        $this->container->instance(DeferredProvider::class, new DeferredMailProvider());
+        $this->container->instance(AbstractService::class, new class extends AbstractService {
+            public function handle(): string
+            {
+                return 'given';
+            }
+        });
+
+        self::assertTrue($this->container->has($id));
+        $this->expectExceptionObject(BindingException::overridesNeedAClassBinding($id));
+        $this->container->make($id);
+    }
+
+    /** A class can be built anew although one of its objects was given. */
+    #[Test]
+    public function makeStillBuildsAClassThatHasAValue(): void
+    {
+        $given = new FileLogger();
+        $this->container->instance(FileLogger::class, $given);
+
+        $made = $this->container->make(FileLogger::class);
+
+        self::assertInstanceOf(FileLogger::class, $made);
+        self::assertNotSame($given, $made);
     }
 }

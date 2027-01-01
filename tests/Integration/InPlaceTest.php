@@ -7,6 +7,7 @@ namespace KaririCode\DependencyInjection\Tests\Integration;
 use KaririCode\DependencyInjection\Core\Binding\BindingRegistry;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledTables;
 use KaririCode\DependencyInjection\Core\Compiler\ContainerCompiler;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
 use KaririCode\DependencyInjection\Core\Container;
@@ -312,6 +313,7 @@ final class InPlaceTest extends TestCase
             BindingRegistry::class,
             CompiledBindings::class,
             CompiledDefinitions::class,
+            CompiledTables::class,
             ResolutionContext::class,
             Container::class,
             ScopeRegistry::class,
@@ -378,6 +380,7 @@ final class InPlaceTest extends TestCase
     {
         yield '5.2.0' => ['5.2.0'];
         yield '5.3.0' => ['5.3.0'];
+        yield '5.4.1' => ['5.4.1'];
     }
 
     #[DataProvider('releases')]
@@ -437,6 +440,17 @@ final class InPlaceTest extends TestCase
         $this->expectExceptionMessage("Failed to resolve '" . Hooked::class . "'");
 
         $container->get(LateGraph::class);
+    }
+
+    /** It has no table, so its bindings say what to build. */
+    #[DataProvider('releases')]
+    #[Test]
+    public function makeBuildsFromAClassThatAnEarlierReleaseGenerated(string $release): void
+    {
+        $container = $this->earlier($release, static fn(): null => null);
+
+        self::assertInstanceOf(FileLogger::class, $container->make(LoggerInterface::class));
+        self::assertNotSame($container->make(After::class), $container->make(After::class));
     }
 
     /** @return iterable<string, array{bool}> */
