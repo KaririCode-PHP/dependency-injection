@@ -7,6 +7,8 @@ namespace KaririCode\DependencyInjection\Tests\Integration;
 use KaririCode\DependencyInjection\Core\Binding\Binding;
 use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledTables;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
 use KaririCode\DependencyInjection\Exception\BindingException;
@@ -30,6 +32,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceWithObjectDefault;
 use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
+use KaririCode\DependencyInjection\Tests\Fixture\WrappedDefinitions;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -291,6 +294,49 @@ final class DirectResolutionTest extends TestCase
         }
 
         self::assertSame([3106, 3106], $refused);
+    }
+
+    /** binding() builds an object and has a branch for each compiled service, which PHP prepares at the first call. */
+    #[Test]
+    public function makeReadsTheTableOfTheClassAndNoBinding(): void
+    {
+        $definitions = $this->createMock(CompiledTables::class);
+        $definitions->method('has')->willReturn(true);
+        $definitions->method('concrete')->willReturnMap([['log', LoggerInterface::class], [LoggerInterface::class, FileLogger::class]]);
+        $definitions->expects(self::never())->method('binding');
+        $definitions->expects(self::never())->method('configure');
+
+        self::assertInstanceOf(FileLogger::class, Container::fromCompiled($definitions)->make('log'));
+    }
+
+    /** @return iterable<string, array{\Closure(CompiledDefinitions): CompiledDefinitions}> */
+    public static function waysToGiveADefinition(): iterable
+    {
+        yield 'the generated class' => [static fn(CompiledDefinitions $generated): CompiledDefinitions => $generated];
+        yield 'a class of the application around it' => [static fn(CompiledDefinitions $generated): CompiledDefinitions => new WrappedDefinitions($generated)];
+    }
+
+    /** @param \Closure(CompiledDefinitions): CompiledDefinitions $given */
+    #[DataProvider('waysToGiveADefinition')]
+    #[Test]
+    public function theDecoratorsAndContextualBindingsOfTheClassHold(\Closure $given): void
+    {
+        $source = new Container();
+        $source->singleton(LoggerInterface::class, FileLogger::class);
+        $source->singleton(CacheInterface::class, MemoryCache::class);
+        $source->decorate(LoggerInterface::class, AuditLogger::class, 10);
+        $source->decorate(LoggerInterface::class, CachingLogger::class);
+        $source->when(ReadonlyReport::class)->needs(LoggerInterface::class)->give(CustomLogger::class);
+        $definitions = $given(Compile::definitions($source));
+
+        $container = Container::fromCompiled($definitions);
+
+        self::assertInstanceOf(AuditLogger::class, $container->get(LoggerInterface::class));
+        self::assertInstanceOf(CustomLogger::class, Resolve::typed($container, ReadonlyReport::class)->logger);
+
+        $container->when(ReadonlyReport::class)->needs(LoggerInterface::class)->give(FileLogger::class);
+        $other = Container::fromCompiled($definitions);
+        self::assertInstanceOf(CustomLogger::class, Resolve::typed($other, ReadonlyReport::class)->logger, 'what one container changes is not in the class');
     }
 
     #[Test]

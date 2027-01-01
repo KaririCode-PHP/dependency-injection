@@ -44,7 +44,7 @@ final class ContainerCompilerTest extends TestCase
 
         self::assertSame($code, $this->compiler->generate($this->configured()->freeze(), 'Services', 'App\\Compiled'));
         self::assertNotSame([], token_get_all($code, TOKEN_PARSE));
-        self::assertStringContainsString('final class Services implements CompiledBindings', $code);
+        self::assertStringContainsString('final class Services implements CompiledTables', $code);
         self::assertStringContainsString('namespace App\\Compiled;', $code);
     }
 

@@ -4,6 +4,25 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- `CompiledTables`, which the generated class implements: where each id leads, the decorators and the contextual
+  bindings as constant arrays. Classes that an earlier release generated work as before; compile again to gain from it.
+
+### Changed
+
+- `make()` refuses the id of an `instance()` value with `BindingException` 3101, "factories and instances take no
+  constructor overrides", as it refuses a factory. It threw `NotFoundException` 3110, "not found in the container",
+  although `has()` is true. Code that catches `NotFoundException` around `make()` for such an id has to catch
+  `BindingException`, or `DependencyInjectionException` for both. A class that also has a value is still built anew.
+
+### Performance
+
+- `Container::fromCompiled()` takes the decorators and the contextual bindings of a compiled class in one step. Each
+  one was registered at every boot: with 200 of both, a boot took 204 µs and takes 1.5 µs.
+- `make()` in a compiled container reads a constant array and builds no `Binding`: 1.2 µs in place of 2.0 µs for an
+  interface, and the first call of a process no longer prepares a method with a branch for each service.
+
 ### Documentation
 
 - SECURITY.md has a section on the supply chain: the runtime dependencies, the locks and

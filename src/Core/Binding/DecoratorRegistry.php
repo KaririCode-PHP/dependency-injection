@@ -88,6 +88,20 @@ final class DecoratorRegistry
         $this->restored[$serviceId][] = [$decoratorClass, $priority];
     }
 
+    /**
+     * Takes the decorators of a compiled class, as restore() does for one.
+     *
+     * @internal
+     *
+     * @since 5.5.0
+     *
+     * @param array<string, list<array{string, int}>> $restored service id → class and priority of each
+     */
+    public function restoreAll(array $restored): void
+    {
+        $this->restored = $restored;
+    }
+
     public function has(string $serviceId): bool
     {
         return isset($this->chains[$serviceId]) || isset($this->restored[$serviceId]);

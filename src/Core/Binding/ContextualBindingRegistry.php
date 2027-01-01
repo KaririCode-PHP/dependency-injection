@@ -55,6 +55,20 @@ final class ContextualBindingRegistry
         $this->bindings[$consumer][$dependency] = $concrete;
     }
 
+    /**
+     * Takes the contextual bindings of a compiled class.
+     *
+     * @internal
+     *
+     * @since 5.5.0
+     *
+     * @param array<string, array<string, string>> $bindings consumer → dependency → class or id
+     */
+    public function restoreAll(array $bindings): void
+    {
+        $this->bindings = $bindings;
+    }
+
     /** @return string|\Closure(ContainerInterface): mixed|null */
     public function find(string $consumer, string $dependency): string|\Closure|null
     {

@@ -146,6 +146,31 @@ the wrong object, in production only, until 6.0.0.
 **Consequence.** A call of `make()` on a compiled container takes about 1 µs
 more, and the first one of a process prepares the whole of `binding()`.
 
+### Constant tables (V5.5.0, 2027-01-01)
+
+The generated class implements `CompiledTables`: three constant arrays, which OPcache
+keeps in shared memory.
+
+- `make()` reads from `CONCRETES` the class or the next id that an id leads to. It no
+  longer calls `binding()`, which built an object at every step and was prepared as a
+  whole by the first call of a process.
+- `Container::fromCompiled()` gives `DECORATORS` and `CONTEXTUAL` to the registries as
+  they are. A boot takes the same time whatever their number, and a decorator is
+  validated when a service needs it, as before.
+- `configure()` still registers them one by one, for definitions of an application that
+  stand around the generated class. A class that an earlier release generated has no
+  table: the container calls its `configure()` and its `binding()`.
+- `make()` refuses the id of an `instance()` value with 3101, whose message speaks of
+  instances, and not with 3110, "not found", while `has()` is true. A class with such a
+  value is still built anew. This is an exception to Specification 4.11.0 §32.3, and the
+  README names it under *Compatibility*.
+
+Measured on PHP 8.4.29 with OPcache, from the command line, on one machine: a boot with
+200 decorators and 200 contextual bindings went from 204 µs to 1.5 µs, and one without any
+stayed at 0.9 µs. A call of `make()` for an interface went from 2.0 µs to 1.2 µs. The lanes
+of `kcode perf:cachegrind` have no decorator and no contextual binding, so they do not show
+the first figure.
+
 ## Alternatives Considered
 
 - **The linear method with variables.** Rejected: 19% on the graph of 60

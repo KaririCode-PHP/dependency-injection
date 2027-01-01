@@ -110,7 +110,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ### 3.3 Compiled definitions
 
-`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`. `CompiledBindings` adds `binding()`, the binding that a service was compiled from, and `autowires()`, the classes without a binding that were compiled because a bound service needs them (ADR-013).
+`CompiledDefinitions`: `has()`, `resolve($id, ResolutionContext)`, `tagged()`, `runtimeBindings()`, `runtimeContextualBindings()`, `configure(Container)`. `CompiledBindings` adds `binding()`, the binding that a service was compiled from, and `autowires()`, the classes without a binding that were compiled because a bound service needs them (ADR-013). `CompiledTables` adds constant arrays: `concrete()`, the class or the next id that an id leads to, which `make()` reads, and `decorators()` and `contextualBindings()`, which `fromCompiled()` gives to the registries as they are. For definitions without them it calls `configure()` (ADR-015).
 
 ### 3.4 Events (PSR-14)
 
@@ -315,7 +315,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 |---|---:|---|
 | Attribute/ | 7 | `Decorator`, `Inject`, `Lazy`, `Scoped`, `Singleton`, `Tagged`, `Transient` |
 | Core/Binding/ | 7 | `Binding`, `BindingRegistry`, `ConcreteKind`, `ContextualBindingBuilder`, `ContextualBindingRegistry`, `DecoratorRegistry`, `Scope` |
-| Core/Compiler/ | 10 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `ConstructorBody`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
+| Core/Compiler/ | 11 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `CompiledTables`, `ConstructorBody`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
 | Exception/ | 12 | `DependencyInjectionException` (interface), `DiCode` and ten exceptions |
@@ -324,7 +324,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **49** | 42 types tagged `@api`, 7 `@internal` |
+| **src** | **50** | 43 types tagged `@api`, 7 `@internal` |
 | tests | 119 | 36 test classes (unit, integration, conformance), fixtures, support |
 
 ---

@@ -14,6 +14,7 @@ use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Compiler\CompilationSource;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledBindings;
 use KaririCode\DependencyInjection\Core\Compiler\CompiledDefinitions;
+use KaririCode\DependencyInjection\Core\Compiler\CompiledTables;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionContext;
 use KaririCode\DependencyInjection\Core\Compiler\ResolutionStack;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
@@ -157,9 +158,14 @@ final class Container implements BindableContainer, ContainerInterface
     {
         $container = new self($events);
         $container->compiled = $compiled;
-        $container->restoring = true;
-        $compiled->configure($container);
-        $container->restoring = false;
+
+        if ($compiled instanceof CompiledTables) {
+            $container->restore($compiled);
+        } else {
+            $container->restoring = true;
+            $compiled->configure($container);
+            $container->restoring = false;
+        }
 
         if ($compiled instanceof CompiledBindings && ! $events instanceof EventDispatcherInterface) {
             $container->direct = ResolutionContext::direct(container: $container, builder: $container->builder, shared: $container->singletons);
@@ -408,7 +414,7 @@ final class Container implements BindableContainer, ContainerInterface
      *
      * @param array<string, mixed> $parameters
      *
-     * @throws BindingException             when $id stands for a factory, which takes no overrides (3101)
+     * @throws BindingException             when $id stands for a factory or a value, which take no overrides (3101)
      * @throws NotFoundException            when $id leads to no class that can be built
      * @throws DependencyInjectionException when a dependency cannot be built
      */
@@ -837,20 +843,29 @@ final class Container implements BindableContainer, ContainerInterface
         }
     }
 
+    /** Constant arrays of the compiled class: the registries hold them as they are. */
+    private function restore(CompiledTables $compiled): void
+    {
+        $decorators = $compiled->decorators();
+        $contextual = $compiled->contextualBindings();
+
+        if ([] !== $decorators) {
+            $this->builder()->decorators()->restoreAll($decorators);
+        }
+
+        if ([] !== $contextual) {
+            $this->builder()->contextual()->restoreAll($contextual);
+        }
+    }
+
     /** @return class-string */
     private function classFor(string $id): string
     {
         $seen = [];
         $current = $id;
 
-        while (($binding = $this->bindings->find($current) ?? $this->compiledBinding($current)) instanceof Binding) {
-            $concrete = $binding->concrete;
-
-            if (! \is_string($concrete)) {
-                throw BindingException::overridesNeedAClassBinding($id);
-            }
-
-            if (ConcreteKind::ClassName === $binding->kind && class_exists($concrete)) {
+        while (null !== $concrete = $this->concreteOf($current, $id)) {
+            if (class_exists($concrete)) {
                 return $concrete;
             }
 
@@ -866,7 +881,25 @@ final class Container implements BindableContainer, ContainerInterface
             return $current;
         }
 
+        if (\array_key_exists($current, $this->instances) || isset(self::SELF[$current])) {
+            throw BindingException::overridesNeedAClassBinding($id);
+        }
+
         throw class_exists($current) ? NotFoundException::notInstantiable($current) : NotFoundException::serviceNotFound($current);
+    }
+
+    /** The class that $current is bound to, or the id that it stands for; null without a binding. */
+    private function concreteOf(string $current, string $asked): ?string
+    {
+        $binding = $this->bindings->find($current);
+
+        if (null === $binding && $this->compiled instanceof CompiledTables) {
+            return $this->compiled->concrete($current);
+        }
+
+        $concrete = ($binding ?? $this->compiledBinding($current))?->concrete;
+
+        return null === $concrete || \is_string($concrete) ? $concrete : throw BindingException::overridesNeedAClassBinding($asked);
     }
 
     private function isAutowirable(string $id): bool
