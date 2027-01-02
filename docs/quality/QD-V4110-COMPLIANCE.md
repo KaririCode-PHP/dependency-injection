@@ -4,7 +4,7 @@ Quality record of version 5.5.0 against KaririCode Specification 4.11.0 (§29.4)
 The gates ran on 2027-01-02 on revision [`6ba0ef676`](https://github.com/KaririCode-PHP/dependency-injection/commit/6ba0ef6763db18961d746192ff9229e33aa9cb8c),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
-The commit after it adds the version, its date and these results, and changes nothing else.
+The commits after it add the version, its date and these results, drop one line of the changelog, and change nothing else.
 
 - **Status: PASS** (G1, G4 and G5)
 
