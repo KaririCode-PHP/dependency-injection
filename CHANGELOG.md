@@ -4,6 +4,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.5.0] — 2027-01-02
+
 ### Added
 
 - `CompiledTables`, which the generated class implements: where each id leads, the decorators and the contextual
@@ -52,7 +54,6 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 - SECURITY.md has a section on the supply chain: the runtime dependencies, the locks and
   what CI and a release check.
 - SPEC-001 calls ARFA level 1 by its name in the standard, Core.
-- The quality record names the correction that Xdebug had when it counted the branches.
 
 ## [5.4.1] — 2026-12-29
 
