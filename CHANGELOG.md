@@ -4,6 +4,8 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 ## [Unreleased]
 
+## [5.5.0] — 2027-01-02
+
 ### Added
 
 - `CompiledTables`, which the generated class implements: where each id leads, the decorators and the contextual
