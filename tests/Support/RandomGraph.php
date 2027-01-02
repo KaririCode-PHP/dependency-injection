@@ -20,7 +20,10 @@ use Random\Randomizer;
  * class needs, and a dependency may be chosen by a closure; both are
  * registered at run time, compiled or not.
  *
- * @phpstan-type Service array{index: int, id: string, class: string, scope: string, contract: bool, number: string|null}
+ * A shared service is given none that ends with the request, nor one that holds
+ * it: the compiler refuses such a graph.
+ *
+ * @phpstan-type Service array{index: int, id: string, class: string, scope: string, contract: bool, number: string|null, ends: bool}
  */
 final class RandomGraph
 {
@@ -134,19 +137,7 @@ final class RandomGraph
     {
         $scope = ['shared', 'shared', 'shared', 'shared', 'shared', 'new', 'new', 'unbound', 'scoped', 'lazy', 'given'][$this->between(0, 10)];
         $contract = 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(4);
-        $needs = [];
-        $parameters = [];
-
-        for ($left = $this->between(0, min(4, $index)); $left > 0; $left--) {
-            $dependency = $this->services[$this->oneIn(4) ? $this->between(0, $index - 1) : $this->between(max(0, $index - 4), $index - 1)];
-            $needs[] = $dependency['id'];
-            $parameters['$d' . $left] = match (true) {
-                'given' === $scope => "\\{$dependency['id']}",
-                null !== $dependency['number'] && $this->oneIn(2) => "#[Inject('{$dependency['number']}')] object",
-                $this->oneIn(8) => "?\\{$dependency['id']}",
-                default => "\\{$dependency['id']}",
-            };
-        }
+        [$needs, $parameters, $ends] = $this->needs($index, $scope);
 
         if ('given' !== $scope && $this->oneIn(10)) {
             $parameters['$missing'] = '?Absent';
@@ -172,12 +163,42 @@ final class RandomGraph
             'scope' => $scope,
             'contract' => $contract,
             'number' => 'unbound' !== $scope && 'given' !== $scope && $this->oneIn(10) ? (string) (100 + $index) : null,
+            'ends' => $ends,
         ];
 
         return "interface I{$index} {}\n"
             . "class N{$index} implements I{$index}{$marked} { public function __construct({$list}) { {$body} } }\n"
             . "class R{$index} extends N{$index} { public function __construct() { Journal::built(\$this, []); } }\n"
             . "class D{$index} implements I{$index} { public function __construct(I{$index} \$inner) { Journal::built(\$this, [\$inner]); } }\n";
+    }
+
+    /** @return array{list<string>, array<string, string>, bool} What a service needs, the parameters for it, and whether the service ends with the request. */
+    private function needs(int $index, string $scope): array
+    {
+        $needs = [];
+        $parameters = [];
+        $ends = 'scoped' === $scope;
+
+        for ($left = $this->between(0, min(4, $index)); $left > 0; $left--) {
+            $dependency = $this->services[$this->oneIn(4) ? $this->between(0, $index - 1) : $this->between(max(0, $index - 4), $index - 1)];
+            $parameter = match (true) {
+                'given' === $scope => "\\{$dependency['id']}",
+                null !== $dependency['number'] && $this->oneIn(2) => "#[Inject('{$dependency['number']}')] object",
+                $this->oneIn(8) => "?\\{$dependency['id']}",
+                default => "\\{$dependency['id']}",
+            };
+
+            if ($dependency['ends'] && ('shared' === $scope || 'lazy' === $scope)) {
+                continue;
+            }
+
+            $needs[] = $dependency['id'];
+            $parameters['$d' . $left] = $parameter;
+            // What a factory asks for is not seen.
+            $ends = $ends || ($dependency['ends'] && 'given' !== $scope);
+        }
+
+        return [$needs, $parameters, $ends];
     }
 
     /** @param Service $service */

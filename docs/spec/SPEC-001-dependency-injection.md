@@ -56,13 +56,14 @@ resolve(id):
   2. compiled, direct context, and
      no graph under construction    → compiled->resolve(id, direct); no mark and no event
   3. id in instances (instance())   → return, null included
-  4. deferred provider owns id      → register + boot it, resolve(id) again
+  4. deferred provider owns id      → register + boot it, then 1 and 3 again
   5. the container's own ids        → the container
   6. id resolved by this call stack → CircularDependencyException 3150 (full chain)
   7. compiled definitions has(id), and nothing took its place at run time
                                     → compiled->resolve(id, direct, or asking when
                                       the container takes part, ADR-013)
-  8. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember()
+  8. binding exists                 → by scope: build | singletons[id] | ScopeRegistry::remember(),
+                                      refused when a shared service would hold it: 3122
   9. compiled autowires(id)         → as in 7
  10. instantiable class             → auto-wire, decorate
  11. otherwise                      → NotFoundException 3110 / 3114
@@ -81,6 +82,13 @@ construction. The change reaches every service whose construction begins after
 it, compiled or not. A service already under construction goes to whoever asked
 for it, and is kept as the shared one unless the change gave its id another
 value or definition (`ChangeDuringResolutionTest`).
+
+A shared service is not given one of a scope, which it would keep after the
+scope ends. Before the container gives a scoped service, it follows who is
+waiting for it, through arguments, decorators, aliases and services that are not
+shared, to the first one that is kept: a shared one is refused (3122), and one of
+a scope is not. What a factory or a constructor asks for by itself is not
+checked (ADR-012, `CaptiveDependencyTest`).
 
 Argument resolution (constructors, decorators, `call()`, compiled code), first match wins: named override → `#[Inject(id)]` → contextual binding → class type that `has()` → default value → `null` if nullable → `ContainerException` 3111. A variadic receives only an explicit override.
 
@@ -130,7 +138,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 `Binding` is a Value Object (`final readonly`). Invariants checked at construction: non-empty id and concrete; a class concrete is instantiable; a string concrete equal to its own id is rejected unless it is a class; `Scoped` needs a scope name and other scopes refuse one, even an empty one; `lazy` needs a class name. `ConcreteKind` (ClassName, Alias, Factory, Instance) is computed once. A property-based test checks these invariants over 1,000 generated inputs (§19.3).
 
-`BindingRegistry::set()` refuses an existing id (3100); `replace()` is the explicit override and keeps scope, scope name and tags while dropping cached instances. `freeze()` seals bindings, contextual bindings and decorators; `instance()` stays writable. Lookups use `find()`, which returns null (E-036).
+`BindingRegistry::set()` refuses an existing id (3100); `replace()` is the explicit override and keeps scope, scope name, tags and the place in each tag while dropping cached instances. `freeze()` seals bindings, contextual bindings and decorators; `instance()` stays writable. Lookups use `find()`, which returns null (E-036).
 
 | Scope | Shared | Cache |
 |---|---|---|
@@ -142,7 +150,7 @@ Argument resolution (constructors, decorators, `call()`, compiled code), first m
 
 ## 5. Compiled Definitions
 
-The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3150, and a dependency that nothing provides raises 3134. `CompilationSource::$provided` holds the ids the running container gets outside the bindings: itself, `instance()` values and the ids of deferred providers.
+The graph is checked first (ADR-012): a cycle that no lazy service ends raises 3150, a dependency that nothing provides raises 3134, and a shared service that would hold one of a scope raises 3122. `CompilationSource::$provided` holds the ids the running container gets outside the bindings: itself, `instance()` values and the ids of deferred providers.
 
 | Binding | Generated code |
 |---|---|
@@ -186,6 +194,7 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 | 3115 | `DependencyNotFound` | `ContainerException::dependencyNotFound` | ContainerFailure |
 | 3120 | `ScopeNotActive` | `ScopeException::notActive` | ContainerFailure |
 | 3121 | `ScopeAlreadyActive` | `ScopeException::alreadyActive` | ContainerFailure |
+| 3122 | `CaptiveDependency` | `CaptiveDependencyException::heldByShared` | ContainerFailure |
 | 3130 | `CompilationWriteFailed` | `CompilationException::parentNotADirectory`, `directoryNotCreated`, `temporaryFileNotWritten`, `renameFailed` | Configuration |
 | 3131 | `InvalidCompiledClassName` | `CompilationException::invalidClassName` | Configuration |
 | 3132 | `UncompilableService` | `CompilationException::bindingNotCompilable` | Configuration |
@@ -200,7 +209,7 @@ Every exception extends the kariricode/exception base of its family (`Configurat
 
 The seven named constructors of 5.0.0 that take a text — `BindingException::invalidConcrete`, `invalidScope`, `invalidDecorator` and `notBound`, `CompilationException::writeFailed`, `unresolvableService` and `invalidGeneratedCode` — are deprecated and go in 6.0.0, which gives each failure its own class (ADR-010).
 
-3108–3109, 3116–3119, 3122–3129, 3135–3149, 3151–3159 and 3165–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
+3108–3109, 3116–3119, 3123–3129, 3135–3149, 3151–3159 and 3165–3169 are free. `ExceptionHierarchyTest` discovers every factory by reflection and checks that every `DiCode` case is thrown and none by two classes, the range, the family, the `DiCode` case and the prefix; `FailureDataTest` checks each rule's code, message and data; `CodeBlockRegistryTest` checks `DiCode` against CODE-BLOCKS.md.
 
 ---
 
@@ -304,6 +313,7 @@ Status: PASS (QD-V433; CI run 46090340366).
 - **Fibers** share a container (ADR-013). A constructor that runs Fibers to completion must not let them ask for the service under construction: it is a cycle (3150). A **Swoole coroutine** is not a Fiber: build the shared services before sharing the container, and serve one request at a time with it.
 - **Lazy ghosts** initialise on first state access, not on a method call that reads no property.
 - **Decorators** apply to instances created after registration.
+- **A scoped service in a shared one** is refused (3122) where the container gives it. It is not where a factory or a constructor asks for it, nor between two scopes, of which the container does not know the one that ends first, nor when a compiled lazy service takes it from a deferred provider, which the compiler does not know (ADR-012).
 - **Compiled mode**: factories, pre-built objects, closure contextual bindings and `instance()` values are runtime-only (`missingRuntimeBindings()`).
 - **Cross-component**: the `inspect:container` command of kariricode/cli reads a `BindingSource`. This package has none; an application writes one over `$container->bindings->all()`.
 
@@ -318,14 +328,14 @@ Status: PASS (QD-V433; CI run 46090340366).
 | Core/Compiler/ | 11 | `AskedServices`, `CompilationSource`, `CompiledBindings`, `CompiledDefinitions`, `CompiledTables`, `ConstructorBody`, `ContainerCompiler`, `GraphCheck`, `ResolutionContext`, `ResolutionStack`, `ServiceCode` |
 | Core/ | 1 | `Container` |
 | Event/ | 2 | `ServiceResolved`, `ResolutionFailed` |
-| Exception/ | 12 | `DependencyInjectionException` (interface), `DiCode` and ten exceptions |
+| Exception/ | 13 | `DependencyInjectionException` (interface), `DiCode` and eleven exceptions |
 | Integration/ | 3 | `ClassDiscoveryBridge`, `DiscoveredContainer`, `Console\CompileContainerCommand` |
 | Core/Lazy/ | 1 | `LazyFactory` |
 | Provider/ | 2 | `AbstractServiceProvider`, `DeferredProvider` |
 | Core/Resolution/ | 3 | `AutoWiringResolver`, `InstanceBuilder`, `ParameterPlan` |
 | Core/Scope/ | 1 | `ScopeRegistry` |
-| **src** | **50** | 43 types tagged `@api`, 7 `@internal` |
-| tests | 119 | 36 test classes (unit, integration, conformance), fixtures, support |
+| **src** | **51** | 44 types tagged `@api`, 7 `@internal` |
+| tests | 121 | 37 test classes (unit, integration, conformance), fixtures, support |
 
 ---
 

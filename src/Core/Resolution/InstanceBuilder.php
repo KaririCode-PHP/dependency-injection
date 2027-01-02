@@ -67,12 +67,15 @@ final class InstanceBuilder
         return new $class(...($this->resolver ?? $this->resolver())->resolveParameters(class: $class, container: $container, overrides: $overrides));
     }
 
-    /** @param class-string $class */
-    public function lazy(string $class, ContainerInterface $container): object
+    /**
+     * @param class-string                    $class
+     * @param (\Closure(): list<mixed>)|null $arguments Evaluated when the service is first used; null for what the constructor declares.
+     */
+    public function lazy(string $class, ContainerInterface $container, ?\Closure $arguments = null): object
     {
         $this->lazyFactory ??= new LazyFactory();
 
-        return $this->lazyFactory->lazyConstruct($class, fn(): array => $this->resolver()->resolveParameters($class, $container));
+        return $this->lazyFactory->lazyConstruct($class, $arguments ?? fn(): array => $this->resolver()->resolveParameters($class, $container));
     }
 
     public function decorate(string $id, mixed $instance, ContainerInterface $container): mixed

@@ -6,6 +6,7 @@ namespace KaririCode\DependencyInjection\Tests\Unit\Exception;
 
 use KaririCode\DependencyInjection\Exception\AttributeException;
 use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\CaptiveDependencyException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
@@ -67,6 +68,7 @@ final class FailureDataTest extends TestCase
             'notInstantiable' => [static fn(): \Throwable => NotFoundException::notInstantiable('AbstractCache'), 3114, '[DI_3114] \'AbstractCache\' is an interface, abstract class or has a non-public constructor; bind it to a concrete implementation.', ['serviceId' => 'AbstractCache']],
             'notActive' => [static fn(): \Throwable => ScopeException::notActive('request'), 3120, '[DI_3120] Scope \'request\' is not active. Call beginScope(\'request\') first.', ['scope' => 'request']],
             'alreadyActive' => [static fn(): \Throwable => ScopeException::alreadyActive('request'), 3121, '[DI_3121] Scope \'request\' is already active.', ['scope' => 'request']],
+            'heldByShared' => [static fn(): \Throwable => CaptiveDependencyException::heldByShared(['Cart', 'Prices', 'Customer'], 'request'), 3122, '[DI_3122] \'Cart\' is shared and would keep \'Customer\' after its scope \'request\' ends: Cart → Prices → Customer. Register \'Cart\' in that scope, or pass \'Customer\' to the method that uses it.', ['chain' => ['Cart', 'Prices', 'Customer'], 'scope' => 'request']],
             'detected' => [static fn(): \Throwable => CircularDependencyException::detected(['A', 'B', 'A']), 3150, '[DI_3150] Circular dependency detected: A → B → A.', ['chain' => ['A', 'B', 'A']]],
             'duplicateBinding' => [static fn(): \Throwable => BindingException::duplicateBinding('cache'), 3100, '[DI_3100] Service \'cache\' is already bound. Use replace() to override it explicitly.', ['serviceId' => 'cache']],
             'frozenContainer' => [static fn(): \Throwable => BindingException::frozenContainer('cache'), 3102, '[DI_3102] Cannot register \'cache\': the container is frozen.', ['serviceId' => 'cache']],

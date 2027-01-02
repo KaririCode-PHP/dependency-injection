@@ -64,6 +64,17 @@ final class ContainerEventsTest extends TestCase
     }
 
     #[Test]
+    public function aSharedNullIsNotReportedAgain(): void
+    {
+        $this->container->singleton('optional', static fn(): null => null);
+
+        $this->container->get('optional');
+        $this->container->get('optional');
+
+        self::assertCount(1, $this->events->events);
+    }
+
+    #[Test]
     #[\PHPUnit\Framework\Attributes\Group('fail-closed')]
     public function aNestedFailureIsReportedOnceForTheRequestedId(): void
     {

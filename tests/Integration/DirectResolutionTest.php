@@ -120,6 +120,28 @@ final class DirectResolutionTest extends TestCase
     }
 
     #[Test]
+    public function aSharedFactoryThatGivesNullRunsOnceForEveryCompiledServiceThatAsks(): void
+    {
+        $runs = 0;
+        $configure = static function (Container $c) use (&$runs): void {
+            $c->singleton(MailerInterface::class, static function () use (&$runs): null {
+                ++$runs;
+
+                return null;
+            });
+        };
+        $container = Compile::container(static function (Container $c) use ($configure): void {
+            $configure($c);
+            $c->bind(NullableDependencies::class);
+        });
+        $configure($container);
+
+        self::assertNull(Resolve::typed($container, NullableDependencies::class)->mailer);
+        self::assertNull(Resolve::typed($container, NullableDependencies::class)->mailer);
+        self::assertSame(1, $runs);
+    }
+
+    #[Test]
     public function aClassWithoutABindingIsCompiledAndGivesWayToOneBoundAtRunTime(): void
     {
         $container = Compile::container(static fn(Container $c) => $c->bind(ServiceWithObjectDefault::class));

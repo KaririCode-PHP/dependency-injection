@@ -81,7 +81,9 @@ that), and so does deciding when a scope begins and ends.
   separate, explicit call
   ([ADR-003](docs/adr/ADR-003-immutable-binding-graph.md)).
 - **Lifetimes**: a new object each time (the default), one per container, or one
-  per named scope that you open and close.
+  per named scope that you open and close. A shared service cannot take one that
+  belongs to a scope, because it would keep it for the next requests
+  ([ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md)).
 - **Contextual bindings**: another implementation for one consumer.
 - **Injection by id**: `#[Inject]` on a parameter, for the cases in which its
   type is not enough.
@@ -112,8 +114,9 @@ that), and so does deciding when a scope begins and ends.
 **Production and diagnosis**
 
 - **Compiled definitions**: class bindings, decorators, scopes and tags written
-  as a PHP class. A class that needs something nothing provides, or a cycle
-  between classes, is refused when you compile
+  as a PHP class. A class that needs something nothing provides, a cycle between
+  classes, or a shared service that would keep one of a scope, is refused when
+  you compile
   ([ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md)).
 - **Fibers**: a container may be shared; a scope belongs to the Fiber that opened
   it ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
@@ -241,6 +244,8 @@ $container->endScope('request');
 $container->call(fn(LoggerInterface $logger, string $message) => $logger->log($message), ['message' => 'hi']);
 $report = $container->make(ReportGenerator::class, ['format' => 'pdf']);   // always new, not cached
 ```
+
+A `singleton()` whose constructor takes a `scoped()` service would keep the object of the first request and use it in the next ones. The container refuses it with `CaptiveDependencyException` 3122, and so does the compiler. Register it with `scoped()` too, or pass the scoped service to the method that uses it.
 
 ## Observability
 
@@ -371,6 +376,7 @@ fails when they grow more than 1% over the
 - A lazy ghost initialises on the first access to its state: a method that reads no property runs on the uninitialised object ([ADR-001](docs/adr/ADR-001-native-lazy-objects.md)).
 - The compiled container covers class bindings only: factories, pre-built objects, closure contextual bindings and `instance()` values stay runtime state ([ADR-002](docs/adr/ADR-002-compiled-container.md)). Lazy services, and those with an argument that only the running application knows, are still built by reflection. What is bound at run time takes the place of what was compiled, except a contextual binding, which has to exist when compiling.
 - Fibers may share a container: a scope belongs to the Fiber that began it, and two of them may each run the constructor of a shared service that suspends, though both get the same object. A Swoole coroutine is not a Fiber: build the shared services before sharing the container ([ADR-013](docs/adr/ADR-013-direct-compiled-services-and-fibers.md)).
+- The container does not put a service of a scope into a shared one. It does not check what a factory or a constructor asks it for, nor a service of one scope that takes one of another, because it does not know which of the two scopes ends first ([ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md)).
 - There is no metrics port: observation is through events ([ADR-006](docs/adr/ADR-006-observability-events.md)).
 
 ## Errors
@@ -383,6 +389,7 @@ Every exception implements `Psr\Container\ContainerExceptionInterface`, `Depende
 | `ContainerException` | 3111–3113, 3115 | `ContainerFailure` | a bound entry cannot be built (3115: a dependency is missing) |
 | `CircularDependencyException` | 3150 | `ContainerFailure` | a cycle; the message shows the chain |
 | `ScopeException` | 3120–3121 | `ContainerFailure` | scope not active or already active |
+| `CaptiveDependencyException` | 3122 | `ContainerFailure` | a shared service that would keep one of a scope |
 | `BindingException` | 3100–3107 | `Configuration` | invalid, duplicate or missing registration; write after `freeze()` |
 | `CompilationException` | 3130–3133 | `Configuration` | the graph cannot be compiled or written |
 | `AttributeException` | 3160–3162 | `Configuration` | invalid attribute combinations |
@@ -407,7 +414,7 @@ versions stay in [docs/quality](docs/quality).
 
 ## Compatibility
 
-The 43 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 5.4.0 makes one exception, because the object came out wrong: in a compiled container `make()` refuses a class that is bound to the id of a factory or of an `instance()` value, as the container that is not compiled always did ([ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md)). 5.5.0 makes another: `make()` refuses the id of an `instance()` value with `BindingException` 3101, as it refuses a factory, and no longer with `NotFoundException` 3110, which said that the id is not in the container. The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 44 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 5.4.0 makes one exception, because the object came out wrong: in a compiled container `make()` refuses a class that is bound to the id of a factory or of an `instance()` value, as the container that is not compiled always did ([ADR-015](docs/adr/ADR-015-compiled-services-are-built-in-place.md)). 5.5.0 makes another: `make()` refuses the id of an `instance()` value with `BindingException` 3101, as it refuses a factory, and no longer with `NotFoundException` 3110, which said that the id is not in the container. 5.5.0 is stricter in one thing, because data of one request reached the next: a shared service that takes one of a scope is refused with `CaptiveDependencyException` 3122 ([ADR-012](docs/adr/ADR-012-graph-checked-before-compiling.md)). The 7 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

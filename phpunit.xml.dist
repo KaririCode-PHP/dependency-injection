@@ -29,4 +29,8 @@
             <directory>src</directory>
         </include>
     </source>
+    <php>
+        <!-- A mutant that never ends its recursion fails here, before it takes the memory of the machine. -->
+        <ini name="memory_limit" value="512M"/>
+    </php>
 </phpunit>

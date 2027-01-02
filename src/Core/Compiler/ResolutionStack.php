@@ -38,6 +38,9 @@ use KaririCode\DependencyInjection\Exception\NotFoundException;
  */
 final readonly class ResolutionStack
 {
+    /** The classes that find, build and decorate services. */
+    private const string CORE = 'KaririCode\DependencyInjection\Core\\';
+
     /** @var array<array-key, string> Service id → the method of the generated class that builds it; empty for one generated before 5.2. */
     private array $methods;
 
@@ -99,6 +102,31 @@ final readonly class ResolutionStack
     }
 
     /**
+     * Each of these will hold the next one, for the container gives it: as an argument, to a decorator or through an
+     * alias. Where a factory or a constructor asks by itself, the list begins after it.
+     *
+     * @param list<Frame> $frames Of debug_backtrace(), the innermost first.
+     *
+     * @return list<string> The ids under construction, outermost first.
+     */
+    public function linked(array $frames): array
+    {
+        $own = [];
+
+        foreach ($frames as $frame) {
+            $holders = $this->holdersIn($frame);
+
+            if (null !== $holders || ! $this->isOwn($frame)) {
+                return [...$holders ?? [], ...$this->building($own)];
+            }
+
+            $own[] = $frame;
+        }
+
+        return $this->building($own);
+    }
+
+    /**
      * @param list<Frame> $frames Of debug_backtrace(), the innermost first.
      *
      * @return list<string>|null The ids up to the first that repeats; null when none does.
@@ -156,7 +184,7 @@ final readonly class ResolutionStack
     {
         // The get() that did not find an id is in the trace too, before the service that asked for it.
         $lookups = $exception instanceof NotFoundException ? 2 : 1;
-        $line = $exception->getLine();
+        $called = ['line' => $exception->getLine()];
 
         foreach ($exception->getTrace() as $frame) {
             ['class' => $class, 'function' => $function] = $frame + ['class' => '', 'function' => ''];
@@ -164,10 +192,10 @@ final readonly class ResolutionStack
             $built = $this->compiled instanceof $class ? $this->serviceOf($function) : null;
 
             if (null !== $built) {
-                return array_reverse($this->inPlaceAt($function, $line))[0] ?? $built;
+                return array_reverse($this->inPlaceAbove($function, $called))[0] ?? $built;
             }
 
-            $line = $frame['line'] ?? 0;
+            $called = $frame;
 
             if (Container::class === $class && 'get' === $function && 0 === --$lookups) {
                 return null;
@@ -190,6 +218,32 @@ final readonly class ResolutionStack
     }
 
     /**
+     * @param Frame $frame
+     *
+     * @return list<string>|null Who holds the lazy service whose arguments the container resolves in this frame, and the service itself.
+     */
+    private function holdersIn(array $frame): ?array
+    {
+        $holders = $frame['args'][0] ?? null;
+
+        return 'argumentsOf' === $frame['function'] && $this->container->get() === ($frame['object'] ?? null) && \is_array($holders)
+            ? array_values(array_filter($holders, static fn(mixed $id): bool => \is_string($id)))
+            : null;
+    }
+
+    /**
+     * @param Frame $frame
+     *
+     * @return bool Whether the container is at work in this frame, and not a factory, a constructor or who uses a service.
+     */
+    private function isOwn(array $frame): bool
+    {
+        $class = $frame['class'] ?? '';
+
+        return str_starts_with($class, self::CORE) || $this->compiled instanceof $class;
+    }
+
+    /**
      * Two containers may share one object of compiled definitions, so the context tells them apart.
      *
      * @param Frame $frame
@@ -206,7 +260,7 @@ final readonly class ResolutionStack
     }
 
     /**
-     * @param Frame|array{} $called What the generated method had called.
+     * @param array{function?: string, line?: int, args?: array<mixed>, ...} $called What the generated method had called; only a line when it failed itself.
      *
      * @return list<string> The services written in place that were under construction, outermost first.
      */
@@ -217,11 +271,12 @@ final readonly class ResolutionStack
         $at = array_search(needle: $called['args'][0] ?? null, haystack: $ids, strict: true);
 
         // On the line where a service stands, an alias of it may stand as well, and the container is asked for it or
-        // decorates it there. Asked for, it is not built there; decorated, it is, and what it stands for is ready.
+        // decorates it there. Asked for, it is not built there; decorated, it is, and what it stands for is ready. The
+        // alias may also be the one that the method builds: it is not among them, and all of them are ready.
         return match (true) {
+            'decorate' === $function || 'finish' === $function => \array_slice(array: $ids, offset: 0, length: false === $at ? 0 : $at + 1),
             false === $at => $ids,
             'get' === $function || 'offsetGet' === $function => \array_slice(array: $ids, offset: 0, length: $at),
-            'decorate' === $function || 'finish' === $function => \array_slice(array: $ids, offset: 0, length: $at + 1),
             default => $ids,
         };
     }

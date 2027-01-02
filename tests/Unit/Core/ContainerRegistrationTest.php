@@ -102,6 +102,21 @@ final class ContainerRegistrationTest extends TestCase
     }
 
     #[Test]
+    public function aServiceKeepsItsPlaceInATagWhenItIsReplacedOrTaggedAgain(): void
+    {
+        foreach (['one', 'two', 'three'] as $id) {
+            $this->container->singleton($id, FileLogger::class);
+            $this->container->tag($id, 'group');
+        }
+
+        $this->container->replace('one', CustomLogger::class);
+        $this->container->tag('two', 'other');
+
+        self::assertSame(['one', 'two', 'three'], $this->container->bindings->tagged('group'));
+        self::assertInstanceOf(CustomLogger::class, $this->container->tagged('group')[0]);
+    }
+
+    #[Test]
     public function taggingAnUnboundIdIsRejected(): void
     {
         $this->expectException(BindingException::class);

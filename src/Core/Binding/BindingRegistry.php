@@ -106,7 +106,8 @@ final class BindingRegistry
     public function replace(Binding $binding): void
     {
         $this->guardFrozen($binding->id);
-        $this->unindex($binding->id);
+        // Written again, an entry stays where it is: only the tags that the new binding lacks are taken out.
+        $this->unindex($binding->id, $binding->tags);
         $this->store($binding);
     }
 
@@ -133,9 +134,10 @@ final class BindingRegistry
         }
     }
 
-    private function unindex(string $id): void
+    /** @param list<string> $kept The tags in which the id keeps its place. */
+    private function unindex(string $id, array $kept = []): void
     {
-        foreach ($this->bindings[$id]->tags ?? [] as $tag) {
+        foreach (array_diff($this->bindings[$id]->tags ?? [], $kept) as $tag) {
             unset($this->tagIndex[$tag][$id]);
 
             if ([] === $this->tagIndex[$tag]) {

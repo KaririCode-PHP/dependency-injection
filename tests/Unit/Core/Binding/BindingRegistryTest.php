@@ -67,6 +67,18 @@ final class BindingRegistryTest extends TestCase
     }
 
     #[Test]
+    public function replaceKeepsThePlaceInTheTagsThatTheBindingStillHas(): void
+    {
+        $this->registry->set(new Binding('first', FileLogger::class, tags: ['group', 'old']));
+        $this->registry->set(new Binding('second', FileLogger::class, tags: ['group', 'new']));
+        $this->registry->replace(new Binding('first', CustomLogger::class, tags: ['new', 'group']));
+
+        self::assertSame(['first', 'second'], $this->registry->tagged('group'));
+        self::assertSame(['second', 'first'], $this->registry->tagged('new'));
+        self::assertSame([], $this->registry->tagged('old'));
+    }
+
+    #[Test]
     public function removeDropsBindingAndTagEntries(): void
     {
         $this->registry->set(new Binding('logger', FileLogger::class, tags: ['group']));

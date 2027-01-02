@@ -1,6 +1,6 @@
 # ADR-012: The Graph Is Checked Before It Is Compiled
 
-**Status:** Accepted — V5.2.0
+**Status:** Accepted — V5.2.0; amended in V5.5.0
 **Date:** 2026-12-22
 **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -52,6 +52,49 @@ for that service.
   follows declared types and does not know bindings, aliases, `#[Inject]`,
   contextual bindings or lazy services.
 
+## Amendment — V5.5.0 (2027-01-01)
+
+A service of a scope could live on in a shared one. A `singleton()` whose
+constructor takes a `scoped()` service was built once, with the one of the first
+request, and served all the others with it: in a worker, the data of one user
+reached the next. Nothing failed, compiled or not. Specification 4.11.0 §12 says
+that per-request data is never stored on a shared singleton, and no document of
+this package allowed it.
+
+1. **The check refuses it** with `CaptiveDependencyException` (3122), which holds
+   the way from the shared service to the scoped one. It follows constructors,
+   decorators, aliases, classes without a binding and services that are not
+   shared, for these live as long as the one that holds them. What a lazy service
+   needs counts too, although it ends a cycle.
+2. **The running container refuses the same graphs**, compiled or not, for what
+   is bound at run time. When it is about to give a scoped service, the call
+   stack says who is waiting for it. The stack is read only when a shared
+   service, or one that the compiler did not know, is under construction. A lazy
+   service is refused when it is used.
+3. **What a factory or a constructor asks for by itself is not checked**, in
+   either mode. It may read the scoped service and let it go, and the check
+   cannot tell; a factory was opaque already.
+4. **Between two scopes nothing is refused.** They are names that the application
+   opens and closes, and the container does not know which one ends first.
+
+It follows that:
+
+- A registration that did no harm under PHP-FPM, where no process keeps a service
+  for the next request, is refused there as well. The same code runs in a worker.
+- A class generated before V5.5.0 was not checked: compile again.
+- A scoped service costs more to get: 6,000 instructions instead of 5,200 in a
+  compiled container, and 6,800 instead of 5,600 in one that is not. The two
+  lanes of `perf:cachegrind`, which get none, moved by 0.1% and by nothing.
+- One case stays open. A compiled lazy service that takes a scoped one from a
+  deferred provider is not refused: the compiler does not know what the provider
+  binds, and to find out who holds the lazy service would cost a reading of the
+  stack each time that one is created.
+
+Two alternatives were rejected. A proxy that finds the service of the current
+scope at each call needs generated classes, which ADR-001 avoids, and hides a
+lookup in every call. To refuse what a factory asks for as well would refuse the
+ones that only read it.
+
 ## References
 
-- ADR-002, ADR-004, ADR-011; Specification 4.8.1 §8.4.
+- ADR-001, ADR-002, ADR-004, ADR-011; Specification 4.8.1 §8.4, 4.11.0 §12.
