@@ -138,6 +138,23 @@ final class ContainerResolutionTest extends TestCase
     }
 
     #[Test]
+    public function aSharedFactoryThatGivesNullRunsOnce(): void
+    {
+        $runs = 0;
+        $this->container->singleton('optional', static function () use (&$runs): null {
+            ++$runs;
+
+            return null;
+        });
+        $this->container->bind('alias', 'optional');
+
+        self::assertNull($this->container->get('optional'));
+        self::assertNull($this->container->get('alias'));
+        self::assertNull($this->container->get('optional'));
+        self::assertSame(1, $runs);
+    }
+
+    #[Test]
     public function aliasSharesTheTargetSingleton(): void
     {
         $this->container->singleton(LoggerInterface::class, FileLogger::class);

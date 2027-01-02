@@ -6,7 +6,6 @@ namespace KaririCode\DependencyInjection\Core\Compiler;
 
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Core\Resolution\InstanceBuilder;
-use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
 use KaririCode\DependencyInjection\Exception\NotFoundException;
 
 /**
@@ -52,8 +51,6 @@ final class ResolutionContext
 
     /** The container's own, by reference: the first of the two that needs it creates it. */
     private ?InstanceBuilder $builder = null;
-
-    private ?ScopeRegistry $scopes = null;
 
     /** A bit for each service under construction that is asking for something at run time. */
     private string $askers = '';
@@ -167,9 +164,10 @@ final class ResolutionContext
     /** @param \Closure(): mixed $factory */
     public function scoped(string $scope, string $id, \Closure $factory): mixed
     {
-        $this->scopes ??= $this->owner()->scopes;
+        $container = $this->owner();
+        $container->refuseCaptive($id, $scope);
 
-        return $this->scopes->remember(scope: $scope, id: $id, factory: $factory);
+        return $container->scopes->remember(scope: $scope, id: $id, factory: $factory);
     }
 
     /** Decorates a shared service, unless the container does it when it keeps the one it asked for. */
@@ -186,7 +184,7 @@ final class ResolutionContext
     /** @param class-string $class */
     public function lazy(string $class): object
     {
-        return $this->builder()->lazy($class, $this->owner());
+        return $this->owner()->buildLater($class);
     }
 
     /**

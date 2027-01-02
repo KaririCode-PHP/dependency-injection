@@ -6,15 +6,18 @@ namespace KaririCode\DependencyInjection\Core\Compiler;
 
 use KaririCode\DependencyInjection\Core\Binding\Binding;
 use KaririCode\DependencyInjection\Core\Binding\ConcreteKind;
+use KaririCode\DependencyInjection\Core\Binding\Scope;
 use KaririCode\DependencyInjection\Core\Resolution\AutoWiringResolver;
 use KaririCode\DependencyInjection\Core\Resolution\ParameterPlan;
+use KaririCode\DependencyInjection\Exception\CaptiveDependencyException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\IncompleteGraphException;
 
 /**
  * Walks the services a compiled container will build and refuses the graph
- * that could only fail when one of them is requested: a cycle (3150) or a
- * dependency that nothing provides (3134).
+ * that could only fail when one of them is requested: a cycle (3150), a
+ * dependency that nothing provides (3134), or a service of a scope that a
+ * shared one would keep (3122).
  *
  * Preconditions: the registries of the source are frozen. A dependency is
  * chosen by the rules of AutoWiringResolver, so the check and the running
@@ -47,6 +50,12 @@ final class GraphCheck
     /** @var list<array{string, string}> The ids left to walk, each with the service that asks for it. */
     private array $pending = [];
 
+    /** @var array<string, list<string>> Lazy service → what it asks for when it is used. */
+    private array $later = [];
+
+    /** @var array<string, true> The ids through which no shared service comes to one of a scope. */
+    private array $harmless = [];
+
     public function __construct(
         private readonly CompilationSource $source,
     ) {}
@@ -62,6 +71,12 @@ final class GraphCheck
         for ($next = 0; isset($this->pending[$next]); $next++) {
             [$id, $consumer] = $this->pending[$next];
             $this->walk($id, $consumer);
+        }
+
+        foreach ($this->source->bindings->all() as $binding) {
+            if (Scope::Singleton === $binding->scope) {
+                $this->refuseCaptive([$binding->id]);
+            }
         }
 
         $unbound = [];
@@ -100,6 +115,32 @@ final class GraphCheck
         $this->graph[$id] = $dependencies;
     }
 
+    /**
+     * What is not shared lives as long as the one that holds it. Another shared service is checked by itself, and one
+     * of a scope may hold what it likes.
+     *
+     * @param non-empty-list<string> $way From a shared service to the one whose dependencies are read.
+     */
+    private function refuseCaptive(array $way): void
+    {
+        $id = $way[\count($way) - 1];
+
+        foreach ([...$this->graph[$id], ...$this->later[$id] ?? []] as $dependency) {
+            $binding = $this->source->bindings->find($dependency);
+
+            $scope = $binding instanceof Binding ? $binding->scope : Scope::Transient;
+
+            if (Scope::Scoped === $scope) {
+                throw CaptiveDependencyException::heldByShared([...$way, $dependency], (string) $binding?->scopeName);
+            }
+
+            if (Scope::Transient === $scope && ! isset($this->harmless[$dependency])) {
+                $this->harmless[$dependency] = true;
+                $this->refuseCaptive([...$way, $dependency]);
+            }
+        }
+    }
+
     /** @return list<string> The ids that building this one asks for at once. */
     private function dependenciesOf(string $id): array
     {
@@ -136,6 +177,8 @@ final class GraphCheck
         if (! $binding->lazy) {
             return $dependencies;
         }
+
+        $this->later[$binding->id] = $dependencies;
 
         foreach ($dependencies as $dependency) {
             $this->pending[] = [$dependency, $binding->id];

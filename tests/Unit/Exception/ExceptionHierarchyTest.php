@@ -13,6 +13,7 @@ use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
 use KaririCode\DependencyInjection\Exception\AttributeException;
 use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\CaptiveDependencyException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\CompilationException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
@@ -40,6 +41,7 @@ final class ExceptionHierarchyTest extends TestCase
     private const array EXPECTED_FAMILY = [
         NotFoundException::class => NotFound::class,
         ContainerException::class => ContainerFailure::class,
+        CaptiveDependencyException::class => ContainerFailure::class,
         CircularDependencyException::class => ContainerFailure::class,
         ScopeException::class => ContainerFailure::class,
         BindingException::class => Configuration::class,

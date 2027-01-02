@@ -23,6 +23,7 @@ use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
 use KaririCode\DependencyInjection\Event\ResolutionFailed;
 use KaririCode\DependencyInjection\Event\ServiceResolved;
 use KaririCode\DependencyInjection\Exception\BindingException;
+use KaririCode\DependencyInjection\Exception\CaptiveDependencyException;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
 use KaririCode\DependencyInjection\Exception\DependencyInjectionException;
@@ -134,6 +135,9 @@ final class Container implements BindableContainer, ContainerInterface
 
     /** @var array<string, true> ids under resolution, in entry order */
     private array $resolving = [];
+
+    /** How many services that will be kept are under construction: shared ones, and lazy ones that a shared one holds. */
+    private int $keeping = 0;
 
     /** @var array<string, bool> */
     private array $autowirable = [];
@@ -264,7 +268,8 @@ final class Container implements BindableContainer, ContainerInterface
     }
 
     /**
-     * One shared instance per active named scope.
+     * One shared instance per active named scope. A service that is shared by
+     * all of them is refused it (3122): it would keep the one of the first.
      *
      * @param callable|string|null $concrete
      */
@@ -497,16 +502,60 @@ final class Container implements BindableContainer, ContainerInterface
 
     // ── Resolution engine ────────────────────────────────────────────────
 
-    private function resolve(string $id): mixed
+    /**
+     * The service is built when it is first used. What it needs then goes to
+     * the shared service that holds it, if one does.
+     *
+     * @internal Called by this class and by ResolutionContext.
+     *
+     * @param class-string $class
+     */
+    public function buildLater(string $class): object
     {
-        if (\array_key_exists($id, $this->instances)) {
-            return $this->instances[$id];
+        $holders = $this->fromShared($this->linked());
+        $arguments = [] === $holders ? null : fn(): array => $this->argumentsOf($holders, $class);
+
+        return $this->builder()->lazy(class: $class, container: $this, arguments: $arguments);
+    }
+
+    /**
+     * What ends with its scope is not given to a shared service, which would
+     * go on with it. What a factory or a constructor asks for by itself is
+     * theirs to keep or to let go.
+     *
+     * @internal Called by this class and by ResolutionContext before they give a scoped service.
+     *
+     * @throws CaptiveDependencyException when a shared service is waiting for it
+     */
+    public function refuseCaptive(string $id, string $scope): void
+    {
+        $building = $this->linked();
+
+        if ([] === $building) {
+            return;
         }
 
-        if (isset($this->deferred[$id])) {
-            $this->registerDeferred($this->deferred[$id]);
+        $holders = $this->fromShared(array_values(array_diff($building, [$id])));
 
-            return $this->singletons[$id] ?? $this->resolve($id);
+        if ([] !== $holders) {
+            throw CaptiveDependencyException::heldByShared([...$holders, $id], $scope);
+        }
+    }
+
+    private function resolve(string $id): mixed
+    {
+        // An instance comes before the provider. To ask for $id again after this would leave it twice on the stack, as a cycle does.
+        while (isset($this->deferred[$id]) && ! \array_key_exists($id, $this->instances)) {
+            $this->registerDeferred($this->deferred[$id]);
+        }
+
+        // A shared factory may give null, which isset() does not tell from a service that was not built.
+        if (\array_key_exists($id, $this->singletons)) {
+            return $this->singletons[$id];
+        }
+
+        if (\array_key_exists($id, $this->instances)) {
+            return $this->instances[$id];
         }
 
         if (isset(self::SELF[$id])) {
@@ -723,7 +772,13 @@ final class Container implements BindableContainer, ContainerInterface
 
     private function resolveBinding(Binding $binding): mixed
     {
+        if (Scope::Transient === $binding->scope) {
+            return $this->decorated($binding->id, $this->build($binding));
+        }
+
         if (Scope::Scoped === $binding->scope) {
+            $this->refuseCaptive(id: $binding->id, scope: (string) $binding->scopeName);
+
             return $this->scopes->remember(
                 scope: (string) $binding->scopeName,
                 id: $binding->id,
@@ -731,10 +786,64 @@ final class Container implements BindableContainer, ContainerInterface
             );
         }
 
-        $service = $this->decorated($binding->id, $this->build($binding));
+        ++$this->keeping;
+
+        try {
+            $service = $this->decorated($binding->id, $this->build($binding));
+        } finally {
+            --$this->keeping;
+        }
 
         // Two Fibers may have built it at once: the first to finish is the one kept.
-        return Scope::Singleton === $binding->scope && $this->stands($binding) ? $this->singletons[$binding->id] ??= $service : $service;
+        return $this->stands($binding) ? $this->singletons[$binding->id] ??= $service : $service;
+    }
+
+    /** @return list<string> The services under construction, each of which will hold the next one; empty when none of them can be shared. */
+    private function linked(): array
+    {
+        return $this->keeping > 0 || ([] !== $this->resolving && $this->compiled instanceof CompiledDefinitions && $this->mayKeepCompiled())
+            ? $this->stack()->linked(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT))
+            : [];
+    }
+
+    /** Whether a shared compiled service, which $keeping does not count, may be under construction. */
+    private function mayKeepCompiled(): bool
+    {
+        return array_any(
+            $this->resolving,
+            fn(bool $mark, int|string $id): bool => Scope::Singleton === $this->scopeOf((string) $id) || $this->isNewsToCompiled((string) $id),
+        );
+    }
+
+    /** Whether a compiled service, which has no mark, may be waiting for one that the compiler did not see: a provider bound it later. */
+    private function isNewsToCompiled(string $id): bool
+    {
+        return null !== $this->entered && ! $this->compiles($id) && ! \in_array(needle: $id, haystack: $this->compiled?->runtimeBindings() ?? [], strict: true);
+    }
+
+    /**
+     * @param list<string> $holders Each holds the next one.
+     *
+     * @return list<string> Those from the shared service on; empty when none of them is kept longer than a scope.
+     */
+    private function fromShared(array $holders): array
+    {
+        for ($at = \count($holders) - 1; $at >= 0; $at--) {
+            $scope = $this->scopeOf($holders[$at]);
+
+            if (Scope::Transient !== $scope) {
+                return Scope::Singleton === $scope ? \array_slice($holders, $at) : [];
+            }
+        }
+
+        return [];
+    }
+
+    private function scopeOf(string $id): Scope
+    {
+        $binding = $this->bindings->find($id) ?? $this->compiledBinding($id);
+
+        return $binding instanceof Binding ? $binding->scope : Scope::Transient;
     }
 
     /** Whether nothing took the place of the binding while its service was being built. */
@@ -763,7 +872,28 @@ final class Container implements BindableContainer, ContainerInterface
         /** @var class-string $concrete the analysers cannot tie the kind of a binding to the type of its concrete; Binding validates a ClassName at construction (E-077) */
         $this->builder ??= new InstanceBuilder();
 
-        return $binding->lazy ? $this->builder->lazy($concrete, $this) : $this->builder->build($concrete, $this);
+        if (! $binding->lazy) {
+            return $this->builder->build($concrete, $this);
+        }
+
+        return 0 === $this->keeping && null === $this->compiled ? $this->builder->lazy($concrete, $this) : $this->buildLater($concrete);
+    }
+
+    /**
+     * @param list<string> $holders From the shared service that holds the lazy one to the lazy one; ResolutionStack reads them from the stack.
+     * @param class-string $class
+     *
+     * @return list<mixed>
+     */
+    private function argumentsOf(array $holders, string $class): array
+    {
+        ++$this->keeping;
+
+        try {
+            return $this->builder()->resolver()->resolveParameters($class, $this);
+        } finally {
+            --$this->keeping;
+        }
     }
 
     private function decorated(string $id, mixed $instance): mixed

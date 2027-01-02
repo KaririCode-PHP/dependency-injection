@@ -8,13 +8,37 @@ All notable changes to `kariricode/dependency-injection`. Format: [Keep a Change
 
 - `CompiledTables`, which the generated class implements: where each id leads, the decorators and the contextual
   bindings as constant arrays. Classes that an earlier release generated work as before; compile again to gain from it.
+- `CaptiveDependencyException`, code 3122 (`DiCode::CaptiveDependency`), for the first change below. Its `$chain` is the
+  way from the shared service to the one of the scope, and `$scope` names the scope.
 
 ### Changed
 
+- **A shared service is no longer given one that belongs to a scope** (ADR-012). A `singleton()` whose constructor takes
+  a `scoped()` service kept the one of the first request and used it in all the others, so a worker could show the data
+  of one user to the next. It is now refused with code 3122 when it is built, and the graph when it is compiled. The
+  scoped service may come through an alias, a decorator, or a service that is not shared; a lazy one is refused when it
+  is used. The message names both services and the way between them. Register the shared one with `scoped()` too, or
+  pass the scoped one to the method that uses it. Under PHP-FPM no process kept the object, but the registration is
+  refused there as well. What a factory or a constructor asks the container for by itself is not checked. Compile
+  again: a class that an earlier release generated was not checked.
 - `make()` refuses the id of an `instance()` value with `BindingException` 3101, "factories and instances take no
   constructor overrides", as it refuses a factory. It threw `NotFoundException` 3110, "not found in the container",
   although `has()` is true. Code that catches `NotFoundException` around `make()` for such an id has to catch
   `BindingException`, or `DependencyInjectionException` for both. A class that also has a value is still built anew.
+
+### Fixed
+
+- **A compiled container no longer reports a cycle that is not there** (3150). It did when an alias had a decorator that
+  needs, itself or through another service, what the alias stands for: a `LoggerInterface` bound to the id of a logger,
+  with a decorator whose cache writes to that logger. When such a decorator fails, the message names the alias, and no
+  longer the service that it stands for. There is no need to compile again.
+- A service of a deferred provider is no longer taken for a cycle (3150) when it is first asked for in one Fiber while
+  another Fiber builds something that it needs. The message of a real cycle through such a service repeated its id in
+  place of the one that closes the cycle.
+- A service that is replaced, or that gets another tag, keeps its place in `tagged()`. It went to the end, so a
+  middleware ran last after `replace()`.
+- The factory of a shared service that gives null runs once. It ran at every `get()`, and each time `ServiceResolved`
+  was dispatched again.
 
 ### Performance
 

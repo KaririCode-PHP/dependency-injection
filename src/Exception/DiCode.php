@@ -16,7 +16,8 @@ use KaririCode\Exception\ErrorCode;
  *     3100–3109  registration ............ BindingException             (Configuration)
  *     3110–3119  resolution .............. NotFoundException            (NotFound: 3110, 3114)
  *                                          ContainerException           (ContainerFailure: the rest)
- *     3120–3129  scope lifecycle ......... ScopeException               (ContainerFailure)
+ *     3120–3129  scope lifecycle ......... ScopeException               (ContainerFailure: 3120, 3121)
+ *                                          CaptiveDependencyException   (ContainerFailure: 3122)
  *     3130–3139  compilation ............. CompilationException         (Configuration)
  *     3140–3149  reserved
  *     3150–3159  circular dependencies ... CircularDependencyException  (ContainerFailure)
@@ -67,6 +68,7 @@ enum DiCode: int implements ErrorCode
     case DependencyNotFound = 3115;
     case ScopeNotActive = 3120;
     case ScopeAlreadyActive = 3121;
+    case CaptiveDependency = 3122;
     case CompilationWriteFailed = 3130;
     case InvalidCompiledClassName = 3131;
     case UncompilableService = 3132;

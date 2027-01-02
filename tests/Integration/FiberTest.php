@@ -7,10 +7,17 @@ namespace KaririCode\DependencyInjection\Tests\Integration;
 use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MailerInterface;
+use KaririCode\DependencyInjection\Tests\Fixture\MemoryCache;
+use KaririCode\DependencyInjection\Tests\Fixture\Provider\DeferredMailProvider;
 use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
 use KaririCode\DependencyInjection\Tests\Fixture\RequestContext;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceA;
 use KaririCode\DependencyInjection\Tests\Fixture\ServiceB;
+use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Fixture\SuspendingService;
 use KaririCode\DependencyInjection\Tests\Fixture\SuspendingServiceUser;
 use KaririCode\DependencyInjection\Tests\Support\Compile;
@@ -78,6 +85,27 @@ final class FiberTest extends TestCase
         } catch (CircularDependencyException $exception) {
             self::assertSame([ServiceA::class, ServiceB::class, ServiceA::class], $exception->chain);
         }
+    }
+
+    #[Test]
+    public function whatADeferredProviderGivesIsNotTakenForACycle(): void
+    {
+        $container = new Container();
+        $container->bind(CacheInterface::class, MemoryCache::class);
+        $container->singleton(LoggerInterface::class, static function (): FileLogger {
+            \Fiber::suspend();
+
+            return new FileLogger();
+        });
+        $container->addProvider(new DeferredMailProvider());
+
+        [$logger, $mailer] = self::interleave(
+            static fn(): mixed => $container->get(LoggerInterface::class),
+            static fn(): mixed => $container->get(MailerInterface::class),
+        );
+
+        self::assertInstanceOf(SmtpMailer::class, $mailer);
+        self::assertSame($logger, $mailer->logger);
     }
 
     #[Test]

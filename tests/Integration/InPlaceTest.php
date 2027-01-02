@@ -14,12 +14,15 @@ use KaririCode\DependencyInjection\Core\Container;
 use KaririCode\DependencyInjection\Core\Scope\ScopeRegistry;
 use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ContainerException;
+use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
+use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\CachingLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\CustomLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\ExplodingService;
 use KaririCode\DependencyInjection\Tests\Fixture\FileLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\LoggerInterface;
 use KaririCode\DependencyInjection\Tests\Fixture\RecordingDispatcher;
+use KaririCode\DependencyInjection\Tests\Fixture\RedisCache;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\After;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Before;
 use KaririCode\DependencyInjection\Tests\Fixture\Reentrant\Graph;
@@ -230,6 +233,46 @@ final class InPlaceTest extends TestCase
 
         self::assertInstanceOf(HookedDecorator::class, Resolve::typed($container, After::class)->logger);
         self::assertSame(3, $times);
+    }
+
+    /** When the decorator of an alias is built, what the alias stands for is ready: needing another one is no cycle. */
+    #[DataProvider('modes')]
+    #[Test]
+    public function aDecoratorOfAnAliasMayNeedWhatTheAliasStandsFor(bool $compiled): void
+    {
+        $container = self::configured($compiled, static function (Container $c): void {
+            $c->bind('logger', FileLogger::class);
+            $c->bind(LoggerInterface::class, 'logger');
+            $c->bind(CacheInterface::class, RedisCache::class);
+            $c->when(RedisCache::class)->needs(LoggerInterface::class)->give('logger');
+            $c->decorate(LoggerInterface::class, AuditLogger::class);
+        });
+
+        $logger = Resolve::typed($container, AuditLogger::class, LoggerInterface::class);
+
+        self::assertInstanceOf(FileLogger::class, $logger->inner);
+        self::assertInstanceOf(RedisCache::class, $logger->cache);
+        self::assertInstanceOf(FileLogger::class, $logger->cache->logger);
+        self::assertNotSame($logger->inner, $logger->cache->logger);
+    }
+
+    #[DataProvider('modes')]
+    #[Test]
+    public function aDecoratorOfAnAliasThatFailsNamesTheAlias(bool $compiled): void
+    {
+        $container = self::configured($compiled, static function (Container $c): void {
+            $c->instance(Hook::class, new Hook(static fn() => null));
+            $c->bind('logger', FileLogger::class);
+            $c->bind(LoggerInterface::class, 'logger');
+            $c->decorate(LoggerInterface::class, HookedDecorator::class);
+            $c->singleton(After::class);
+        });
+        $container->instance(Hook::class, new Hook(static fn() => throw new \LogicException('on purpose')));
+
+        $this->expectException(ContainerException::class);
+        $this->expectExceptionMessage("Failed to resolve '" . LoggerInterface::class . "'");
+
+        $container->get(After::class);
     }
 
     /** The only sign of the direct path is the call stack: it is there for its speed. */
@@ -458,6 +501,19 @@ final class InPlaceTest extends TestCase
     {
         yield 'not compiled' => [false];
         yield 'compiled' => [true];
+    }
+
+    /** @param \Closure(Container): void $configure What the compiler knows all of. */
+    private static function configured(bool $compiled, \Closure $configure): Container
+    {
+        if ($compiled) {
+            return Compile::container($configure);
+        }
+
+        $container = new Container();
+        $configure($container);
+
+        return $container;
     }
 
     /** @param \Closure(Container): mixed $change */

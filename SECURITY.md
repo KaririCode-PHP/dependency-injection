@@ -28,7 +28,10 @@ Security-relevant behaviour of this package:
   message (Spec V4.3.3 E-047);
 - generated code is syntax-checked and written atomically;
 - a scoped service is refused (3120) while its scope is not active, and a
-  scope that one Fiber began is not visible to another.
+  scope that one Fiber began is not visible to another;
+- a shared service is not given one that belongs to a scope (3122), so that it
+  does not carry the data of one request to the next. What a factory or a
+  constructor asks the container for by itself is for the application to check.
 
 The existing defensive controls can be executed as a dedicated gate with
 `kcode test --group=fail-closed` (Specification §24.2). The group selects

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\DependencyInjection\Tests\Unit\Core;
 
 use KaririCode\DependencyInjection\Core\Container;
+use KaririCode\DependencyInjection\Exception\CircularDependencyException;
 use KaririCode\DependencyInjection\Exception\ScopeException;
 use KaririCode\DependencyInjection\Tests\Fixture\AuditLogger;
 use KaririCode\DependencyInjection\Tests\Fixture\CacheInterface;
@@ -21,6 +22,7 @@ use KaririCode\DependencyInjection\Tests\Fixture\SimpleService;
 use KaririCode\DependencyInjection\Tests\Fixture\SmtpMailer;
 use KaririCode\DependencyInjection\Tests\Fixture\TimestampLogger;
 use KaririCode\DependencyInjection\Tests\Support\Resolve;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -193,6 +195,19 @@ final class ContainerLifecycleTest extends TestCase
         self::assertInstanceOf(SmtpMailer::class, $this->container->get(MailerInterface::class));
         self::assertInstanceOf(SmtpMailer::class, $this->container->get('mailer.alias'));
         self::assertSame([1, 1], [$provider->registered, $provider->booted]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCycleThroughADeferredProviderNamesItsServiceOnce(): void
+    {
+        $this->container->bind(LoggerInterface::class, MailerInterface::class);
+        $this->container->addProvider(new DeferredMailProvider());
+
+        $this->expectException(CircularDependencyException::class);
+        $this->expectExceptionMessage(implode(' → ', [LoggerInterface::class, MailerInterface::class, LoggerInterface::class]));
+
+        $this->container->get(LoggerInterface::class);
     }
 
     #[Test]
